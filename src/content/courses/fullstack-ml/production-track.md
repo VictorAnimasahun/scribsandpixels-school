@@ -71,3 +71,5 @@ The one paid book, *Designing Data-Intensive Applications*, is optional.
 - Git and GitHub (Week 4).
 
 The school's own code is a case study too. Its October hardening fixed a race (a stale timer killing the next run), a reliability gap (an infinite loop bricking a page) and a load problem (a 3 MB first download). Those examples can be used in Weeks 20, 32 and 30.
+
+**More real cases (16 Dec 2026):** `docs/nudge-lesson-ideas.md` has worked problems from a live platform (races, locks, retries, clocks, deploys, full disks, network faults), matched to weeks, several with labs that have been run. Check it before writing Weeks 15–34.

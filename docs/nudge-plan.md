@@ -9,6 +9,8 @@
 
 Source app: `~/Desktop/my_everything_app` (Kotlin, "Nudge"). Its specs are in `~/Downloads/Personal assistant app/files.zip`: day planner, insights engine, personalization (bandit), notifications/AI, voice replies, backend `/suggest`. The Kotlin repo is the reference and is not changed from here.
 
+**Lesson ideas (16 Dec 2026):** `docs/nudge-lesson-ideas.md` collects real engineering problems from a live platform, each with a one-line nudge idea. Source material for lessons; not wired into the app yet.
+
 ## How it fits
 Nudge is a section of the school, with its own screens and navigation inside it. It shares the school's **code, account, install and database**:
 - It can read school progress directly, so "Week 4 Day 2 is waiting" and "your checkpoint cooldown ends at 18:40" come for free from the existing domain rules (`today.ts`, `progress.ts`, `quizGate.ts`).
