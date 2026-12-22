@@ -1,5 +1,6 @@
 import { catalog, findCourse, type CatalogCourse } from '../content/catalog.ts'
 import { fullstackMl } from '../content/courses/fullstack-ml/course.ts'
+import { phasesFromOverview, type OverviewPhase } from '../content/overviewPhases.ts'
 import type { Day, Week } from '../content/types.ts'
 import { dayKey as progressKey, pace, type Pace } from '../domain/progress.ts'
 import type { State } from './store.ts'
@@ -35,49 +36,18 @@ export function todayPosition(course: CatalogCourse, checked: Checked): TodayPos
   return { kind: 'finished' }
 }
 
-export type Phase = { number: number; title: string; firstWeek: number; lastWeek: number; milestone: string }
-
-const clean = (s: string) => s.replace(/\*\*/g, '').trim()
+export type { OverviewPhase as Phase } from '../content/overviewPhases.ts'
 
 /** A course's phases: from course.ts when it has one, else from the overview's "Phases at a Glance" table. */
-export function phasesOf(course: CatalogCourse): Phase[] {
+export function phasesOf(course: CatalogCourse): OverviewPhase[] {
   if (course.slug === fullstackMl.slug) {
     return fullstackMl.phases.map((p) => ({ number: p.number, title: p.title, firstWeek: p.firstWeek, lastWeek: p.lastWeek, milestone: p.milestone }))
   }
-  const overview = course.overview ?? ''
-  const at = overview.search(/^## .*Phases at a Glance/m)
-  if (at < 0) return []
-  // The first table after the heading: consecutive lines starting with '|'.
-  const lines = overview.slice(at).split('\n')
-  const start = lines.findIndex((l) => l.startsWith('|'))
-  const end = lines.findIndex((l, i) => i > start && !l.startsWith('|'))
-  const rows = start < 0 ? [] : lines.slice(start, end < 0 ? undefined : end)
-  if (rows.length < 3) return []
-  const cells = (row: string) => row.split('|').slice(1, -1).map((c) => c.trim())
-  const head = cells(rows[0]).map((h) => h.toLowerCase())
-  const col = (name: string) => head.indexOf(name)
-  const phases: Phase[] = []
-  for (const row of rows.slice(2)) {
-    const c = cells(row)
-    const weeks = c[col('weeks')]?.match(/(\d+)\s*[–-]\s*(\d+)/)
-    if (!weeks) continue
-    const name = col('level') >= 0 ? c[col('level')] : (c[col('focus')] ?? '').split(':')[0]
-    phases.push({
-      number: Number(c[col('phase')]) || phases.length + 1,
-      title: clean(name),
-      firstWeek: Number(weeks[1]),
-      lastWeek: Number(weeks[2]),
-      milestone: clean(c[col('milestone')] ?? ''),
-    })
-  }
-  return phases
+  return phasesFromOverview(course.overview ?? '')
 }
 
-export function totalWeeks(course: CatalogCourse): number {
-  if (course.slug === fullstackMl.slug) return fullstackMl.totalWeeks
-  const last = phasesOf(course).at(-1)?.lastWeek ?? 0
-  return Math.max(last, course.weeks.at(-1)?.number ?? 0)
-}
+/** The whole course's length, written weeks or not (catalog.ts works it out). */
+export const totalWeeks = (course: CatalogCourse): number => course.totalWeeks
 
 export type Pixel = 'done' | 'today' | 'open' | 'unwritten'
 export type LedgerWeek = { number: number; phaseStart: boolean; days: Pixel[] }

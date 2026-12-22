@@ -18,7 +18,7 @@
 - [x] Student account (details + progress) and admin role/Learners page (15 Oct 2026), proven in check:db and check:accounts
 - [ ] Sign-in/Account screen design (claude.ai): built from the tokens for now (`AccountPage.tsx`, noted in `docs/design/README.md`)
 - [ ] Week unlocks aren't enforced in the test-build UI (any week can be ticked); decide before real learners join (the domain rule exists: `weekStatus`)
-- [ ] The nudge function only knows Fullstack: register French and Excel in `scripts/sync-functions.ts` (needs their `course.ts`) so their learners get nudges
+- [x] The nudge function knows every course (22 Dec 2026): `sync-functions.ts` reads each course folder; French, Excel and ML take title and length from overview.md (no course.ts needed). Proven in check:nudges. Also fixed: ML's one-week graduation phase was skipped, so the app counted ML as 9 weeks
 - [x] Daily log UI (the 3 prompts) + "Still confusing you" on Today, synced to the account (22 Dec 2026; proven in check:accounts)
 - [ ] Sunday weekly-review log (day 7) has no screen yet; the store, sync and Today list already take day 7
 

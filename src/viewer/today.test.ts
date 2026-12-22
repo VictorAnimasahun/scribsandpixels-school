@@ -5,6 +5,7 @@ import { blockKey, formatHours, ledger, phasesOf, shortTitle, studyDaysDone, tod
 const fullstack = findCourse('fullstack-ml')!
 const french = findCourse('french')!
 const excel = findCourse('excel')!
+const ml = findCourse('machine-learning')!
 
 /** Tick every block of the first `days` study days of a course. */
 function tickDays(slug: string, days: number): Checked {
@@ -40,10 +41,16 @@ describe('phases and ledger', () => {
     expect(phasesOf(excel).at(-1)).toMatchObject({ firstWeek: 22, lastWeek: 24 })
     expect(phasesOf(excel)[0].title).toBe('Foundations')
     expect(phasesOf(french)[1].milestone).not.toContain('**')
+    // A phase of a single week ("10") is a phase too: ML's graduation week.
+    expect(phasesOf(ml).map((p) => [p.firstWeek, p.lastWeek])).toEqual([[1, 3], [4, 7], [8, 9], [10, 10]])
+    expect(phasesOf(ml).at(-1)).toMatchObject({ title: 'Graduation', milestone: 'Lagos house price predictor on GitHub, with a design note' })
   })
   it('has six squares per week for the whole course, with today marked', () => {
     expect(totalWeeks(fullstack)).toBe(52)
     expect(totalWeeks(excel)).toBe(24)
+    expect(totalWeeks(french)).toBe(52)
+    expect(totalWeeks(ml)).toBe(10) // it read 9 before 22 Dec 2026: the one-week phase was skipped
+    expect(ledger(ml, {})).toHaveLength(10)
     const weeks = ledger(fullstack, tickDays('fullstack-ml', 8))
     expect(weeks).toHaveLength(52)
     expect(studyDaysDone(weeks)).toBe(8)

@@ -1,4 +1,5 @@
 import { fullstackMl } from './courses/fullstack-ml/course.ts'
+import { lengthFromOverview, titleFromOverview } from './overviewPhases.ts'
 import { parseWeek } from './parseWeek.ts'
 import { parseQuizWeek, type QuizWeek } from './quizzes.ts'
 import type { Week } from './types.ts'
@@ -30,20 +31,20 @@ const slugOf = (path: string) => path.split('/')[2]
 const weekOf = (path: string) => Number(path.match(/week-(\d+)\.yaml$/)?.[1])
 
 const fallbackTitles: Record<string, string> = { [fullstackMl.slug]: fullstackMl.title }
-/** Course length from its course.ts when it has one; otherwise the written weeks are the whole course. */
+/** Course length from its course.ts when it has one; otherwise from its overview's phases (or the written weeks, if those run longer). */
 const knownLengths: Record<string, number> = { [fullstackMl.slug]: fullstackMl.totalWeeks }
 
 function build(): CatalogCourse[] {
   const slugs = [...new Set(Object.keys(weekFiles).map(slugOf))]
   return slugs.map((slug) => {
     const overview = Object.entries(overviews).find(([p]) => slugOf(p) === slug)?.[1]
-    const title = overview?.match(/^# (.+)$/m)?.[1] ?? fallbackTitles[slug] ?? slug
+    const title = (overview && titleFromOverview(overview)) ?? fallbackTitles[slug] ?? slug
     const weeks = Object.entries(weekFiles)
       .filter(([p]) => slugOf(p) === slug)
       .map(([p, md]) => parseWeek(md, p))
       .sort((a, b) => a.number - b.number)
     const quizWeeks = new Set(Object.keys(quizFiles).filter((p) => slugOf(p) === slug).map(weekOf))
-    return { slug, title, overview, weeks, totalWeeks: knownLengths[slug] ?? weeks.length, quizWeeks }
+    return { slug, title, overview, weeks, totalWeeks: knownLengths[slug] ?? lengthFromOverview(overview ?? '', weeks.at(-1)?.number ?? 0), quizWeeks }
   }).sort((a, b) => a.title.localeCompare(b.title))
 }
 

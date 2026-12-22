@@ -81,11 +81,11 @@ const take = () => { const sent = outbox; outbox = []; return sent }
 // Nudge emails start off for everyone: the reminder checks run on the real clock, and a daily
 // nudge whose hour happened to come round mid-check would muddle them. Section 2 switches them on.
 const wantsNudges = []
-async function learner(email, { name = null, timezone = 'Africa/Lagos', hour = 19, nudges = true } = {}) {
+async function learner(email, { name = null, timezone = 'Africa/Lagos', hour = 19, nudges = true, course = 'fullstack-ml' } = {}) {
   const [{ id }] = await sql('insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id', [email])
   await sql('update profiles set display_name = $2, timezone = $3, nudge_hour = $4, email_nudges = false where id = $1', [id, name, timezone, hour])
   if (nudges) wantsNudges.push(id)
-  await sql("insert into enrollments (user_id, course_slug, started_on) values ($1, 'fullstack-ml', '2026-12-07')", [id])
+  await sql("insert into enrollments (user_id, course_slug, started_on) values ($1, $2, '2026-12-07')", [id, course])
   return id
 }
 const victor = await learner('victor@example.com', { name: 'Victor <V>' }) // Lagos, 19:00
@@ -93,6 +93,14 @@ const tunde = await learner('tunde@example.com', { name: 'Tunde', timezone: 'Ame
 const studious = await learner('studious@example.com', { name: 'Ada' }) // studied today: no nudge
 await sql("insert into study_days (user_id, studied_on) values ($1, '2026-12-22')", [studious])
 const quiet = await learner('quiet@example.com', { nudges: false }) // switched nudge emails off
+await learner('amaka@example.com', { name: 'Amaka', course: 'french' })
+const bisi = await learner('bisi@example.com', { name: 'Bisi', course: 'machine-learning' })
+// Bisi has finished and passed every written ML week (1–5): next is Week 6, not written yet.
+for (let w = 1; w <= 5; w++) {
+  await sql("insert into checkpoints (user_id, kind, key) values ($1, 'week', $2)", [bisi, `machine-learning:${w}`])
+  await sql("insert into checkpoint_attempts (user_id, kind, key, attempt, finished_at, passed, score) values ($1, 'week', $2, 1, now(), true, 0.9)", [bisi, `machine-learning:${w}`])
+  for (let d = 1; d <= 6; d++) await sql("insert into day_progress (user_id, course_slug, week, day) values ($1, 'machine-learning', $2, $3)", [bisi, w, d])
+}
 
 /** A reminder asked for as the learner (through RLS and the trigger), as the app does. */
 async function askReminder(userId, slug, week, day) {
@@ -136,7 +144,8 @@ await check('a due reminder is emailed once, to the learner, with a link to that
   const [mail, ...more] = take()
   expect(mail && !more.length, `${more.length + (mail ? 1 : 0)} emails`)
   expect(mail.to === 'victor@example.com' && mail.from === 'Scribs & Pixels <school@example.com>', `${mail.to} from ${mail.from}`)
-  expect(mail.subject.startsWith('Your reminder: Week 5, '), mail.subject)
+  const mlDay = courses.find((c) => c.slug === 'machine-learning').weeks[4].days[1]
+  expect(mail.subject === `Your reminder: Week 5, ${mlDay.weekday} — ${mlDay.topic}`, mail.subject)
   expect(mail.html.includes('href="https://school.example.com/#/c/machine-learning/w/5/d/2"'), 'no link to the day')
   expect(mail.html.includes('Hi Victor &lt;V&gt;,'), 'the name is not escaped')
   const r = await reminder(r1.id)
@@ -184,15 +193,26 @@ await check('a learner with nudge emails off still gets the reminder they asked 
 
 // 2. Daily nudge and Sunday review (Tuesday 22 Dec 2026; 18:00 UTC = 19:00 Lagos = 13:00 Toronto)
 const TUESDAY_7PM_LAGOS = Date.parse('2026-12-22T18:00:00Z')
+let nudgesSent = []
 await sql('update profiles set email_nudges = true where id = any($1)', [wantsNudges])
 await check("at the nudge hour (each learner's own time zone), each learner who hasn't studied gets one nudge", async () => {
   const out = await job(TUESDAY_7PM_LAGOS)
-  const to = take().map((m) => m.to).sort()
-  expect(JSON.stringify(to) === JSON.stringify(['tunde@example.com', 'victor@example.com']), `sent to ${to.join(', ')}`)
+  const sent = take()
+  const to = sent.map((m) => m.to).sort()
+  expect(JSON.stringify(to) === JSON.stringify(['amaka@example.com', 'bisi@example.com', 'tunde@example.com', 'victor@example.com']), `sent to ${to.join(', ')}`)
+  nudgesSent = sent
   expect(statuses(out, studious).includes('-: nothing to send'), `studious: ${statuses(out, studious).join('; ')}`)
   expect(!statuses(out, quiet).length, 'the learner with nudges off was considered')
   const events = await sql("select count(*)::int as n from email_events where kind = 'daily-nudge' and sent_on = '2026-12-22' and slot = 0")
-  expect(events[0].n === 2, `${events[0].n} email_events rows`)
+  expect(events[0].n === 4, `${events[0].n} email_events rows`)
+})
+await check('every course is known to the emails: French names its day; ML past its written weeks says the next one is being written', async () => {
+  const french = courses.find((c) => c.slug === 'french').weeks[0].days[0]
+  const amakaMail = nudgesSent.find((m) => m.to === 'amaka@example.com')
+  expect(amakaMail?.subject === `Today's non-negotiable — Week 1, Day 1: ${french.topic}`, amakaMail?.subject)
+  const bisiMail = nudgesSent.find((m) => m.to === 'bisi@example.com')
+  expect(bisiMail?.subject === "Today's non-negotiable — Week 6 is being written", bisiMail?.subject)
+  expect(!bisiMail.html.includes('You finished'), 'told Bisi the 10-week course is finished after 5 weeks')
 })
 await check('the three later runs in the same hour send nothing more', async () => {
   for (const m of [15, 30, 45]) {
