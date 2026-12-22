@@ -291,6 +291,8 @@ details.reveal[open] { background: var(--white); }
 .nudge-ico.lime { background: var(--lime); }
 .note-text { font: italic 400 17px/1.55 var(--serif); color: var(--ink-3); }
 .nudge-opt.open .btn { width: 100%; }
+.nudge-opt.disabled { opacity: .6; }
+.nudge-opt.open p { margin: 0; }
 
 /* ── Checkpoint lock (the dark screens) ──────────────────── */
 .locked-shell { min-height: 100vh; background: var(--night); color: var(--night-text); }

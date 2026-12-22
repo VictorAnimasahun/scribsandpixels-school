@@ -1,4 +1,5 @@
 import type { Profile } from '../domain/learner.ts'
+import { reminderFate } from '../domain/reminders.ts'
 import { requireSupabase } from './supabase.ts'
 
 /*
@@ -19,6 +20,36 @@ async function userId(): Promise<string> {
   const { data } = await requireSupabase().auth.getUser()
   if (!data.user) throw new Error('Not signed in')
   return data.user.id
+}
+
+// "Remind me in an hour" ---------------------------------------------------------
+// The database sets the due time (an hour after asking) and allows one waiting reminder at a
+// time; the send-nudges job emails it (supabase/migrations/20261222090000_reminders.sql).
+
+export type Reminder = { id: string; slug: string; week: number; day: number; dueAt: Date }
+type ReminderRow = { id: string; course_slug: string; week: number; day: number; due_at: string }
+const toReminder = (r: ReminderRow): Reminder => ({ id: r.id, slug: r.course_slug, week: r.week, day: r.day, dueAt: new Date(r.due_at) })
+
+/** The reminder still on its way, if any. One the job could no longer send (it expires an hour
+ *  after its time) isn't, whatever the row says. */
+export async function waitingReminder(): Promise<Reminder | null> {
+  const rows = check(await requireSupabase().from('reminders').select('id, course_slug, week, day, due_at').eq('user_id', await userId()).is('done_at', null).order('created_at', { ascending: false }).limit(1)) as ReminderRow[]
+  const r = rows[0] ? toReminder(rows[0]) : null
+  return r && reminderFate(r.dueAt, new Date()) !== 'expire' ? r : null
+}
+
+export async function askReminder(slug: string, week: number, day: number): Promise<Reminder> {
+  const result = await requireSupabase().from('reminders').insert({ course_slug: slug, week, day }).select('id, course_slug, week, day, due_at').single()
+  if (result.error?.code === '23505') { // one is already waiting: show that one
+    const waiting = await waitingReminder()
+    if (waiting) return waiting
+  }
+  if (result.error && /too many reminders/.test(result.error.message)) throw new Error("That's six reminders in a day, the most there is. Open the lesson now, even for ten minutes.")
+  return toReminder(check(result) as ReminderRow)
+}
+
+export async function cancelReminder(id: string) {
+  check(await requireSupabase().from('reminders').delete().eq('id', id))
 }
 
 // Running notes ---------------------------------------------------------------

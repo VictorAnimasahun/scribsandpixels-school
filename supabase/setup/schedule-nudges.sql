@@ -8,10 +8,12 @@ create extension if not exists pg_net;
 select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
 select vault.create_secret('<CRON_SECRET>', 'nudges_cron_secret');
 
--- Every hour on the hour; the function picks learners whose local nudge hour it is.
+-- Every 15 minutes: due "Remind me in an hour" emails go out at the first run after their time;
+-- the hourly kinds (daily nudge, Sunday review, tracker reminders) are claimed by the first run in
+-- the learner's hour and skipped by the other three (email_events).
 select cron.schedule(
   'send-nudges',
-  '0 * * * *',
+  '*/15 * * * *',
   $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/send-nudges',

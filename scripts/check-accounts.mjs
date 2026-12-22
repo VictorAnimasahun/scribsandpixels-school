@@ -1,175 +1,37 @@
 // End-to-end test of accounts and sync, in a real browser, against a local stand-in for Supabase
 // built from real parts:
-//   - Postgres: PGlite (in-process) with every migration in supabase/migrations applied
-//   - the REST API: PostgREST, the server Supabase itself runs (downloaded once, cached)
+//   - Postgres (PGlite, every migration) and PostgREST: scripts/lib/local-supabase.mjs
 //   - Auth: a small fake of Supabase Auth (GoTrue) below: email codes, magic links with PKCE,
 //     sessions as JWTs that PostgREST verifies, so row level security sees the right learner
 // The app runs from the Vite dev server with VITE_SUPABASE_URL pointed at that stand-in, and
 // Chrome (playwright-core) uses it the way a learner would: types an email, reads the code
 // "from the inbox", ticks blocks, goes offline, opens the app on a second device, signs out.
 //
-// Usage: npm run check:accounts            (HEADED=1 to watch, DEBUG=1 for server logs)
-import { PGlite } from '@electric-sql/pglite'
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
-import { spawn, execFileSync } from 'node:child_process'
+// Usage: npm run check:accounts            (HEADED=1 to watch, DEBUG=1 for server logs,
+//                                          SHOTS=<dir> for screenshots of the reminder sheet)
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import http from 'node:http'
-import net from 'node:net'
-import { join } from 'node:path'
-import pg from 'pg'
 import { chromium } from 'playwright-core'
 import { createServer as createVite } from 'vite'
+import { freePort, startLocalSupabase } from './lib/local-supabase.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const DEBUG = !!process.env.DEBUG
-/** A port nothing is using right now (ask the OS for one). */
-const freePort = () => new Promise((resolve) => {
-  const probe = net.createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)) })
-})
-const [PG_PORT, REST_PORT, GATEWAY_PORT, APP_PORT] = [await freePort(), await freePort(), await freePort(), await freePort()]
+const [GATEWAY_PORT, APP_PORT] = [await freePort(), await freePort()]
 const GATEWAY = `http://127.0.0.1:${GATEWAY_PORT}`
 const APP = `http://localhost:${APP_PORT}/`
-const SECRET = randomBytes(32).toString('hex')
 
-// ─── Postgres (PGlite) ──────────────────────────────────────────────────────
+// ─── Postgres + PostgREST (scripts/lib/local-supabase.mjs) ─────────────────
 
-const db = await PGlite.create()
-// What Supabase provides around the migrations: roles, auth.users, auth.uid() (as Supabase
-// defines it: the `sub` claim of the request's JWT, set by PostgREST).
-await db.exec(`
-  create role anon nologin;
-  create role authenticated nologin;
-  create role service_role nologin bypassrls;
-  create schema auth;
-  create table auth.users (id uuid primary key, email text not null unique, raw_user_meta_data jsonb not null default '{}');
-  create function auth.uid() returns uuid language sql stable as $$
-    select coalesce(
-      nullif(current_setting('request.jwt.claim.sub', true), ''),
-      (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
-    )::uuid $$;
-  grant usage on schema auth to anon, authenticated, service_role;
-`)
-// Supabase's default privileges, set before the migrations so their REVOKEs take effect.
-await db.exec(`
-  grant usage on schema public to anon, authenticated, service_role;
-  alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
-`)
 // NO_NUDGE=1: a server whose Nudge migration hasn't been pushed yet (the live project, until it is).
 // Course sync must carry on, and Nudge must keep its data in the browser.
 const NO_NUDGE = !!process.env.NO_NUDGE
-for (const file of readdirSync(join(root, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && !(NO_NUDGE && f.includes('_nudge'))).sort()) {
-  await db.exec(readFileSync(join(root, 'supabase/migrations', file), 'utf8'))
-}
-
-
-// PGlite answers an error inside an extended-protocol batch with ErrorResponse *and* an early
-// ReadyForQuery; real Postgres sends ReadyForQuery only at the batch's Sync and ignores the rest
-// of the batch until then. PostgREST (libpq pipelining) treats the extra message as a broken
-// connection, so behave like Postgres here.
-{
-  const original = db.execProtocolRawStream.bind(db)
-  let skipUntilSync = false
-  const concat = (parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let i = 0; for (const p of parts) { out.set(p, i); i += p.length } return out }
-  db.execProtocolRawStream = async (message, options) => {
-    const type = String.fromCharCode(message[0])
-    const extended = 'PBDEHC'.includes(type) && message.length >= 5
-    if (type === 'S') { skipUntilSync = false; return original(message, options) }
-    if (!extended) return original(message, options)
-    if (skipUntilSync) return
-    const chunks = []
-    // Copy: PGlite passes a view into its WebAssembly memory, valid only during the callback.
-    await original(message, { ...options, onRawData: (d) => chunks.push(d.slice()) })
-    const all = concat(chunks)
-    const keep = []
-    let sawError = false
-    for (let i = 0; i < all.length;) {
-      const t = String.fromCharCode(all[i])
-      const len = new DataView(all.buffer, all.byteOffset + i + 1, 4).getInt32(0)
-      const msg = all.slice(i, i + 1 + len)
-      if (t === 'E') sawError = true
-      if (!(t === 'Z' && sawError)) keep.push(msg)
-      i += 1 + len
-    }
-    if (sawError) skipUntilSync = true
-    if (keep.length) options.onRawData(concat(keep))
-  }
-}
-
-const socket = new PGLiteSocketServer({ db, port: PG_PORT, host: '127.0.0.1', maxConnections: 4 })
-await socket.start()
-
-// The test's own SQL goes through the socket too, as an ordinary Postgres client. PGlite is one
-// session shared by every connection; the socket server keeps each connection's transaction
-// together, so a test write can't land inside one of PostgREST's (read-only) transactions.
-const client = new pg.Client({ host: '127.0.0.1', port: PG_PORT, user: 'postgres', database: 'postgres' })
-await client.connect()
-
-// ─── PostgREST ──────────────────────────────────────────────────────────────
-
-async function postgrestBinary() {
-  if (process.env.POSTGREST_BIN) return process.env.POSTGREST_BIN
-  const version = 'v16.4'
-  const asset = {
-    'darwin-arm64': 'macos-aarch64', 'darwin-x64': 'macos-x86-64',
-    'linux-x64': 'linux-static-x86-64', 'linux-arm64': 'linux-static-aarch64',
-  }[`${process.platform}-${process.arch}`]
-  if (!asset) throw new Error(`No PostgREST build for ${process.platform}-${process.arch}; set POSTGREST_BIN`)
-  const dir = join(root, 'node_modules/.cache', `postgrest-${version}`)
-  const bin = join(dir, 'postgrest')
-  if (existsSync(bin)) {
-    // A run killed mid-way can leave its PostgREST behind; stop it (only this cached binary).
-    try { execFileSync('pkill', ['-f', bin]) } catch { /* none running */ }
-    return bin
-  }
-  mkdirSync(dir, { recursive: true })
-  const url = `https://github.com/PostgREST/postgrest/releases/download/${version}/postgrest-${version}-${asset}.tar.xz`
-  console.log(`Downloading PostgREST ${version} (${asset})…`)
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`Download failed: ${res.status} ${url}`)
-  writeFileSync(join(dir, 'postgrest.tar.xz'), Buffer.from(await res.arrayBuffer()))
-  execFileSync('tar', ['xf', 'postgrest.tar.xz'], { cwd: dir })
-  return bin
-}
-
-const postgrest = spawn(await postgrestBinary(), [], {
-  env: {
-    ...process.env,
-    PGRST_DB_URI: `postgres://postgres@127.0.0.1:${PG_PORT}/postgres`,
-    PGRST_DB_SCHEMAS: 'public',
-    PGRST_DB_ANON_ROLE: 'anon',
-    PGRST_JWT_SECRET: SECRET,
-    PGRST_SERVER_PORT: String(REST_PORT),
-    PGRST_SERVER_HOST: '127.0.0.1',
-    PGRST_DB_POOL: '1',
-    PGRST_DB_CHANNEL_ENABLED: 'false',
-    PGRST_DB_PREPARED_STATEMENTS: 'false', // PGlite is one session shared by every connection
-    PGRST_DB_MAX_ROWS: '1000', // Supabase's default page limit, so paging is tested for real
-    PGRST_LOG_LEVEL: DEBUG ? 'info' : 'crit',
-  },
-})
-// Never leave PostgREST running (it would hold the port for the next run), even after a crash.
-const stopPostgrest = () => { try { postgrest.kill() } catch { /* already gone */ } }
-process.on('exit', stopPostgrest)
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGPIPE']) process.on(signal, () => { stopPostgrest(); process.exit(130) })
-process.on('uncaughtException', (e) => { console.error(e); stopPostgrest(); process.exit(1) })
-process.on('unhandledRejection', (e) => { console.error(e); stopPostgrest(); process.exit(1) })
-postgrest.stdout.on('data', (d) => DEBUG && process.stdout.write(`[postgrest] ${d}`))
-postgrest.stderr.on('data', (d) => DEBUG && process.stdout.write(`[postgrest] ${d}`))
-for (let i = 0; ; i++) {
-  try { if ((await fetch(`http://127.0.0.1:${REST_PORT}/`)).ok) break } catch { /* not up yet */ }
-  if (i > 100) throw new Error('PostgREST did not start')
-  await new Promise((r) => setTimeout(r, 100))
-}
+const local = await startLocalSupabase({ debug: DEBUG, skipMigration: (f) => NO_NUDGE && f.includes('_nudge') })
+const { client, sql, jwt, secret: SECRET, restUrl: REST } = local
 
 // ─── Fake Supabase Auth + the gateway in front of everything ────────────────
 
-const b64url = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url')
-function jwt(claims) {
-  const head = b64url({ alg: 'HS256', typ: 'JWT' }), body = b64url(claims)
-  return `${head}.${body}.${createHmac('sha256', SECRET).update(`${head}.${body}`).digest('base64url')}`
-}
 function claimsOf(token) {
   const [head, body, sig] = (token ?? '').split('.')
   if (!sig || createHmac('sha256', SECRET).update(`${head}.${body}`).digest('base64url') !== sig) return null
@@ -233,7 +95,7 @@ const gateway = http.createServer(async (req, res) => {
     delete headers.host
     delete headers['content-length']
     if (!headers.authorization) headers.authorization = `Bearer ${ANON_KEY}`
-    const upstream = await fetch(`http://127.0.0.1:${REST_PORT}${url.pathname.slice('/rest/v1'.length)}${url.search}`, {
+    const upstream = await fetch(`${REST}${url.pathname.slice('/rest/v1'.length)}${url.search}`, {
       method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : raw,
     })
     const out = Buffer.from(await upstream.arrayBuffer())
@@ -326,7 +188,6 @@ async function check(name, fn) {
   try { await fn(); ok(name) } catch (e) { fail(name, e.message.split('\n').slice(0, 4).join('\n    ')) }
 }
 const expect = (cond, message) => { if (!cond) throw new Error(message) }
-const sql = async (q, params = []) => (await client.query(q, params)).rows
 /** Poll until fn() returns something truthy (the app saves a moment after each change). */
 async function eventually(what, fn, timeout = 15_000) {
   const until = Date.now() + timeout
@@ -496,6 +357,38 @@ await check("marking it clear on the phone reaches the server and takes it off t
   expect(!(await laptop.page.locator('.confusions').getByText('why git needs both add and commit').count()), 'the cleared confusion is still on Today')
   // Days finished by the log: Day 2's day_progress row exists (every block + the log).
   expect((await sql('select 1 from day_progress where user_id = $1 and week = 1 and day = 2', [victorId])).length === 1, 'Day 2 not finished on the server')
+})
+
+// 3c. "Remind me in an hour" (the send-nudges job that emails it is proven in check:nudges).
+const openNudgeSheet = async (page) => {
+  await page.goto(APP)
+  await page.getByRole('button', { name: 'Need a nudge?' }).click()
+  return page.getByRole('dialog', { name: 'Not feeling it today?' })
+}
+await check('"Remind me in an hour" sets one reminder for today\'s lesson, shows when it comes, and can be cancelled', async () => {
+  let sheet = await openNudgeSheet(laptop.page)
+  await sheet.getByRole('button', { name: /Remind me in an hour/ }).click()
+  await sheet.getByText('Reminder set').waitFor({ timeout: 10_000 })
+  await sheet.getByText(/One email at about \d\d:\d\d to victor@example\.com, with a link back to this lesson/).waitFor()
+  if (process.env.SHOTS) await laptop.page.screenshot({ path: `${process.env.SHOTS}/reminder-set.png` })
+  const rows = await sql('select course_slug, week, day, due_at, created_at, done_at from reminders where user_id = $1', [victorId])
+  expect(rows.length === 1 && rows[0].course_slug === 'fullstack-ml' && rows[0].week === 1 && rows[0].day === 3 && rows[0].done_at === null, JSON.stringify(rows))
+  expect(new Date(rows[0].due_at) - new Date(rows[0].created_at) === 3_600_000, 'not due an hour after asking')
+  // Closing and reopening the sheet (or another device) shows the same reminder, not a new button.
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  sheet = await openNudgeSheet(phone.page)
+  await sheet.getByText('A reminder is on its way').waitFor({ timeout: 10_000 })
+  await sheet.getByRole('button', { name: 'Cancel the reminder' }).click()
+  await sheet.getByText('Reminder cancelled. Press again for a new one.').waitFor()
+  expect((await sql('select 1 from reminders where user_id = $1', [victorId])).length === 0, 'the reminder is still there')
+})
+await check('signed out, the reminder option asks to sign in first', async () => {
+  const d = await device('visitor')
+  await d.page.goto(APP)
+  const sheet = await openNudgeSheet(d.page)
+  await sheet.getByRole('link', { name: /Remind me in an hour.*Sign in first/ }).waitFor()
+  if (process.env.SHOTS) await d.page.screenshot({ path: `${process.env.SHOTS}/reminder-signed-out.png` })
+  await d.context.close()
 })
 
 // 4. Offline.
@@ -849,9 +742,7 @@ await check('no JavaScript errors on any device', async () => {
 console.log(failures ? `\n${failures} account check(s) failing` : '\nAll account checks pass')
 if (DEBUG) console.log('auth calls:', authLog.join(', '))
 await browser.close()
-await client.end()
 await vite.close()
 gateway.close()
-postgrest.kill()
-await socket.stop()
+await local.stop()
 process.exit(failures ? 1 : 0)

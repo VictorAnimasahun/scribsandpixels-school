@@ -38,6 +38,8 @@ jobs:
       - run: npm run check:accounts
         env:
           NO_NUDGE: '1'
+      # The send-nudges job itself (Deno, fetched by npx) against the same local stand-in.
+      - run: npm run check:nudges
       - run: npm run check:offline
       - run: npm run build
         env:

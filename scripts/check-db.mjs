@@ -186,10 +186,58 @@ await expectOk('deleting a tracker deletes its entries', async () => {
   if (rows[0].n !== 0) throw new Error(`${rows[0].n} entries left`)
 })
 
+// One-off reminders ("Remind me in an hour") ------------------------------------------
+const ask = (week = 5, day = 2) => `insert into public.reminders (course_slug, week, day) values ('machine-learning', ${week}, ${day}) returning id, user_id, due_at, created_at`
+await expectOk('B asks for a reminder; the database sets the owner and a due time one hour ahead', async () => {
+  const { rows: [r] } = await as(B, ask(), [], { keep: true })
+  if (r.user_id !== B) throw new Error(`owner ${r.user_id}`)
+  const minutes = (new Date(r.due_at) - new Date(r.created_at)) / 60_000
+  if (minutes !== 60) throw new Error(`due ${minutes} minutes after asking`)
+})
+await expectError('asking twice while one is waiting is refused (one email, not two)', () => as(B, ask()), /reminders_one_waiting|duplicate/)
+await expectError("B can't choose when it's sent", () => as(B, `insert into public.reminders (course_slug, week, day, due_at) values ('machine-learning', 5, 2, now() + interval '5 days')`), /permission denied/)
+await expectError("B can't ask on C's behalf", () => as(B, `insert into public.reminders (user_id, course_slug, week, day) values ($1, 'french', 1, 1)`, [C]), /permission denied|row-level security/)
+await expectError("B can't mark their reminder done (only the job can)", () => as(B, `update public.reminders set done_at = now(), outcome = 'sent' where user_id = $1`, [B]), /permission denied/)
+await expectError('a reminder is for a real day (1–7)', () => as(C, ask(5, 8)), /check/)
+await expectError('a course slug is lowercase letters, digits and dashes', () => as(C, `insert into public.reminders (course_slug, week, day) values ('Drop Table', 1, 1)`), /check/)
+await expectRows("another learner can't see B's reminder", () => as(C, 'select 1 from public.reminders'), 0)
+await expectRows("an admin can't see B's reminder either", () => as(A, 'select 1 from public.reminders where user_id = $1', [B]), 0)
+await expectError("anon can't read reminders at all", () => as(null, 'select 1 from public.reminders'), /permission denied/)
+await expectError("anon can't ask for one", () => as(null, ask()), /permission denied|row-level security|null value/)
+await expectRows("C can't cancel B's reminder", () => as(C, 'delete from public.reminders where user_id = $1', [B]), 0)
+await expectRows('B sees their own waiting reminder', () => as(B, 'select 1 from public.reminders where done_at is null'), 1)
+await expectRows('B cancels it', () => as(B, 'delete from public.reminders where user_id = $1', [B], { keep: true }), 1)
+await expectOk("a reminder the job never took doesn't block a new one", async () => {
+  await as(B, ask(), [], { keep: true })
+  await db.query(`update public.reminders set due_at = now() - interval '2 hours', created_at = now() - interval '3 hours' where user_id = $1`, [B]) // as if the job had been down
+  await as(B, ask(5, 3), [], { keep: true })
+  const { rows } = await db.query('select week, day, outcome from public.reminders where user_id = $1 order by created_at', [B])
+  if (rows.length !== 2 || rows[0].outcome !== 'expired' || rows[1].outcome !== null) throw new Error(JSON.stringify(rows))
+})
+await expectRows("B can't delete a reminder once it's done (the 6-a-day cap counts it)", async () => {
+  await db.query(`update public.reminders set done_at = now(), outcome = 'sent' where user_id = $1 and done_at is null`, [B]) // the job sends it
+  return as(B, `delete from public.reminders where user_id = $1 and done_at is not null`, [B])
+}, 0)
+await expectError('at most 6 reminders a day', async () => {
+  for (let i = 0; i < 5; i++) {
+    await as(B, ask(6, 1), [], { keep: true })
+    await db.query(`update public.reminders set done_at = now(), outcome = 'sent' where user_id = $1 and done_at is null`, [B])
+  }
+}, /too many reminders today/)
+await expectError("B can't call the trigger function directly", () => as(B, 'select public.prepare_reminder()'), /permission denied|trigger functions can only be called as triggers/)
+
+await expectOk('A asks for one too (for the account-deletion check below)', () => as(A, ask(), [], { keep: true }))
+
+// email_events: once per learner, kind, day and hour slot.
+await expectOk('two tracker reminders on one day (different hours) are allowed', () => db.query(`insert into public.email_events (user_id, kind, sent_on, slot) values ($1, 'tracker-reminder', '2026-12-22', 8), ($1, 'tracker-reminder', '2026-12-22', 21)`, [B]))
+await expectError('the same slot twice is refused (the job claims it before sending)', () => db.query(`insert into public.email_events (user_id, kind, sent_on, slot) values ($1, 'tracker-reminder', '2026-12-22', 8)`, [B]), /email_events_once|duplicate/)
+await expectError('the daily nudge still goes out once a day', () => db.query(`insert into public.email_events (user_id, kind, sent_on) values ($1, 'daily-nudge', '2026-12-22'), ($1, 'daily-nudge', '2026-12-22')`, [B]), /email_events_once|duplicate/)
+await expectError('learners can\'t write email_events (only the job can)', () => as(B, `insert into public.email_events (user_id, kind, sent_on, slot) values ($1, 'tracker-reminder', '2026-12-23', 9)`, [B]), /row-level security/)
+
 // Account deletion -------------------------------------------------------------
 await expectOk('deleting an account removes all its data (cascades past the attempt guard)', async () => {
   await db.query('delete from auth.users where id = $1', [A])
-  for (const table of ['profiles', 'study_days', 'checkpoints', 'checkpoint_attempts', 'nudge_trackers', 'nudge_entries']) {
+  for (const table of ['profiles', 'study_days', 'checkpoints', 'checkpoint_attempts', 'nudge_trackers', 'nudge_entries', 'reminders']) {
     const column = table === 'profiles' ? 'id' : 'user_id'
     const { rows } = await db.query(`select count(*)::int as n from public.${table} where ${column} = $1`, [A])
     if (rows[0].n !== 0) throw new Error(`${rows[0].n} rows left in ${table}`)

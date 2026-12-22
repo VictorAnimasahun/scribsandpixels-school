@@ -12,7 +12,7 @@ import { fullstackMl } from '../src/content/courses/fullstack-ml/course.ts'
 const root = join(import.meta.dirname, '..')
 const shared = join(root, 'supabase/functions/_shared')
 
-for (const file of ['src/content/types.ts', 'src/domain/progress.ts', 'src/domain/streak.ts']) {
+for (const file of ['src/content/types.ts', 'src/domain/progress.ts', 'src/domain/reminders.ts', 'src/domain/streak.ts']) {
   const target = join(shared, file)
   mkdirSync(dirname(target), { recursive: true })
   copyFileSync(join(root, file), target)

@@ -8,6 +8,10 @@ import { activeCourseOf, blockKey, coursePace, formatHours, ledger, partOfDay, p
 import { setBlockDone, todayDate } from './actions.ts'
 import { Icon, LedgerStrip, MarginTick } from './ui.tsx'
 import { StillConfusing } from './LogForm.tsx'
+import { isSignedIn, useAccountStatus } from './accountStatus.ts'
+import { accountConfig } from '../lib/accountConfig.ts'
+import { expectedSendTime } from '../domain/reminders.ts'
+import type { Reminder } from '../lib/api.ts'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -130,7 +134,100 @@ function nudgeNote(value: Streak, daysDone: number): string {
   return `You've already finished ${daysDone} study day${daysDone === 1 ? '' : 's'} of this course, each one after a workday. Open the lesson and give it ten minutes. You can stop after that.`
 }
 
-function NudgeSheet({ onClose, shortHref, lessonHref, note }: { onClose: () => void; shortHref: string; lessonHref: string; note: string }) {
+const clock = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+type Remind =
+  | { kind: 'loading' }
+  | { kind: 'ready' }
+  | { kind: 'asking' }
+  | { kind: 'set'; reminder: Reminder; justNow: boolean }
+  | { kind: 'cancelled' }
+  | { kind: 'error'; message: string }
+
+/** "Remind me in an hour": one email, sent by the send-nudges job (every 15 minutes), so it
+ *  arrives at the first run after the hour is up; the time shown is that run. */
+function RemindOption({ slug, week, day }: { slug: string; week: number; day: number }) {
+  const account = useAccountStatus()
+  const signedIn = isSignedIn(account)
+  const [state, setState] = useState<Remind>({ kind: 'loading' })
+  const [openedAt] = useState(() => Date.now())
+  useEffect(() => {
+    if (!signedIn) return
+    let live = true
+    import('../lib/api.ts')
+      .then((api) => api.waitingReminder())
+      .then((reminder) => { if (live) setState(reminder ? { kind: 'set', reminder, justNow: false } : { kind: 'ready' }) })
+      .catch(() => { if (live) setState({ kind: 'ready' }) }) // asking will say what's wrong
+    return () => { live = false }
+  }, [signedIn])
+
+  if (!accountConfig) {
+    return (
+      <div className="nudge-opt disabled" aria-disabled="true">
+        <span className="nudge-ico"><Icon name="clock" /></span>
+        <span><strong>Remind me in an hour</strong><small>Reminder emails need an account, and this copy of the school has none. Use school.scribsandpixels.com for them.</small></span>
+      </div>
+    )
+  }
+  if (!signedIn) {
+    return (
+      <a className="nudge-opt" href={href.account()}>
+        <span className="nudge-ico"><Icon name="clock" /></span>
+        <span><strong>Remind me in an hour</strong><small>Sign in first (it's free): the reminder goes to your account's email address.</small></span>
+      </a>
+    )
+  }
+
+  const ask = async () => {
+    if (!navigator.onLine) { setState({ kind: 'error', message: "You're offline. A reminder needs the connection: try again when you're back." }); return }
+    setState({ kind: 'asking' })
+    try {
+      const api = await import('../lib/api.ts')
+      setState({ kind: 'set', reminder: await api.askReminder(slug, week, day), justNow: true })
+    } catch (e) {
+      setState({ kind: 'error', message: e instanceof Error && /six reminders/.test(e.message) ? e.message : "The reminder couldn't be set. Check the connection and try again." })
+    }
+  }
+  const cancel = async (id: string) => {
+    try {
+      await (await import('../lib/api.ts')).cancelReminder(id)
+      setState({ kind: 'cancelled' })
+    } catch {
+      setState({ kind: 'error', message: "The reminder couldn't be cancelled. Check the connection and try again." })
+    }
+  }
+
+  if (state.kind === 'set') {
+    const r = state.reminder
+    const other = r.slug !== slug || r.week !== week || r.day !== day
+    return (
+      <div className="nudge-opt open" role="status">
+        <span className="nudge-head"><span className="nudge-ico lime"><Icon name="clock" /></span><strong>{state.justNow ? 'Reminder set' : 'A reminder is on its way'}</strong></span>
+        <p className="small">
+          One email at about <strong>{clock(expectedSendTime(r.dueAt))}</strong>{account.email ? <> to {account.email}</> : null}
+          {other ? <>, for Week {r.week}, Day {r.day}{r.slug !== slug ? ` of ${catalog.find((c) => c.slug === r.slug)?.title ?? r.slug}` : ''}.</> : ', with a link back to this lesson.'}
+        </p>
+        <button type="button" className="btn small-btn" onClick={() => void cancel(r.id)}>Cancel the reminder</button>
+      </div>
+    )
+  }
+  const busy = state.kind === 'loading' || state.kind === 'asking'
+  return (
+    <button type="button" className="nudge-opt" disabled={busy} onClick={() => void ask()} aria-describedby="remind-note">
+      <span className="nudge-ico"><Icon name="clock" /></span>
+      <span>
+        <strong>{state.kind === 'asking' ? 'Setting the reminder…' : 'Remind me in an hour'}</strong>
+        <small id="remind-note" role={state.kind === 'error' || state.kind === 'cancelled' ? 'status' : undefined}>
+          {state.kind === 'error' ? state.message
+            : state.kind === 'cancelled' ? 'Reminder cancelled. Press again for a new one.'
+            : `One email at about ${clock(expectedSendTime(new Date(openedAt + 3_600_000)))}, with a link back to this lesson.`}
+        </small>
+      </span>
+    </button>
+  )
+}
+
+function NudgeSheet({ onClose, shortHref, lessonHref, note, slug, week, day }: { onClose: () => void; shortHref: string; lessonHref: string; note: string; slug: string; week: number; day: number }) {
   const [showNote, setShowNote] = useState(false)
   const first = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -149,10 +246,7 @@ function NudgeSheet({ onClose, shortHref, lessonHref, note }: { onClose: () => v
           </div>
           <button ref={first} type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
         </div>
-        <button type="button" className="nudge-opt" disabled aria-describedby="remind-note">
-          <span className="nudge-ico"><Icon name="clock" /></span>
-          <span><strong>Remind me in an hour</strong><small id="remind-note">One email with a link back to today's lesson. Available once accounts and email are switched on.</small></span>
-        </button>
+        <RemindOption slug={slug} week={week} day={day} />
         <a className="nudge-opt" href={shortHref}>
           <span className="nudge-ico"><Icon name="timer" /></span>
           <span><strong>Do the 10-minute version</strong><small>Just the review and the mini-task. The rest of the day stays open for later.</small></span>
@@ -244,6 +338,9 @@ export function TodayPage() {
           shortHref={href.shortDay(course.slug, position.week.number, position.day.number)}
           lessonHref={href.day(course.slug, position.week.number, position.day.number)}
           note={nudgeNote(value, studyDaysDone(ledger(course, state.checked)))}
+          slug={course.slug}
+          week={position.week.number}
+          day={position.day.number}
         />
       )}
     </div>

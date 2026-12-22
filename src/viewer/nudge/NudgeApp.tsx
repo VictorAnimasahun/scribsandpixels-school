@@ -363,7 +363,7 @@ function TrackerEditor({ id }: { id: string }) {
             <option value="">No reminder</option>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hour(h)}</option>)}
           </select>
-          <small className="muted-2">Reminder emails start once Nudge syncs to your account and the school's email is switched on.</small>
+          <small className="muted-2">An email at that hour on days you haven't logged it yet. Needs you signed in, so Nudge is saved to your account.</small>
         </label>
         {problems.length > 0 && <div className="banner warn" role="alert">{problems.map((p) => <p key={p}>{p}</p>)}</div>}
         <div className="split split-wrap">
