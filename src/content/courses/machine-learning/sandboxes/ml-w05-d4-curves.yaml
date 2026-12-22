@@ -1,0 +1,88 @@
+# Week 5 · Day 4 practice
+id: ml-w05-d4-curves
+kind: python
+title: "Mallam Sani's suya curve"
+description: "Fit a straight line and then a curve to a suya stand's evening sales, compare simple and wiggly models on held-out evenings, and draw learning curves to tell underfitting from overfitting."
+starter: |
+  import numpy as np
+  import matplotlib.pyplot as plt
+  from sklearn.linear_model import LinearRegression
+  from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+  from sklearn.pipeline import make_pipeline
+  from sklearn.model_selection import train_test_split
+  from sklearn.metrics import root_mean_squared_error
+
+  # 100 half-hour slots from many evenings. X = hours after 4 pm (0 to 7), y = sticks sold in the slot.
+  # The real pattern is 40 + 30x − 4x², plus noise of about 8 sticks you can't predict.
+  rng = np.random.default_rng(42)
+  m = 100
+  X = 7 * rng.random((m, 1))
+  y = 40 + 30 * X[:, 0] - 4 * X[:, 0] ** 2 + rng.normal(0, 8, m)
+
+  # 1. A straight line, then a curve (add x² as a second feature).
+  line = None        # LinearRegression().fit(X, y)
+  LINE_RMSE = None   # root_mean_squared_error(y, line.predict(X))
+  X_poly = None      # PolynomialFeatures(degree=2, include_bias=False).fit_transform(X)
+  quad = None        # LinearRegression().fit(X_poly, y)
+  QUAD_RMSE = None
+  PEAK_HOUR = None   # where the curve is highest: -b / (2a), with b = quad.coef_[0] and a = quad.coef_[1]
+
+  # 2. Hold out 20 slots, and compare degrees 1, 2 and 10 on both sides.
+  X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
+  def poly_model(degree):
+      return make_pipeline(PolynomialFeatures(degree=degree, include_bias=False), StandardScaler(), LinearRegression())
+
+  SCORES = {}        # SCORES[degree] = (train RMSE, validation RMSE), for degree in (1, 2, 10)
+
+  # The same degree-10 model trained on only the first 15 training slots:
+  SMALL_10 = None    # (train RMSE on those 15, validation RMSE)
+
+  # 3. Learning curves: train on the first k slots for k = 1 … 80; after each, record
+  #    the RMSE on those k slots and on the 20 validation slots.
+  def learning_curves(model):
+      train_errors, val_errors = [], []
+      # for k in range(1, len(X_train) + 1): …
+      return np.array(train_errors), np.array(val_errors)
+
+  # LINE_TRAIN, LINE_VAL = learning_curves(LinearRegression())
+  # P10_TRAIN, P10_VAL = learning_curves(poly_model(10))
+  LINE_TRAIN = LINE_VAL = P10_TRAIN = P10_VAL = None
+
+  # plt.plot(range(1, 81), LINE_TRAIN, "r-+", label="train"); plt.plot(range(1, 81), LINE_VAL, "b-", label="validation")
+  # plt.ylim(0, 40); plt.xlabel("Training slots"); plt.ylabel("RMSE (sticks)"); plt.legend(); plt.show()
+
+  # 4. How many features does PolynomialFeatures(degree=3, include_bias=False) make from 2 features?
+  N_FEATURES = None  # len(PolynomialFeatures(degree=3, include_bias=False).fit(np.zeros((1, 2))).get_feature_names_out())
+tasks:
+  - prompt: "The line misses by about 15.8 sticks. The curve recovers the pattern (about 38.3 + 31.2x − 4.17x²), misses by about 7.8, and peaks 3.74 hours after 4 pm: about 7:45 pm."
+    tests: |
+      import numpy as np
+      assert LINE_RMSE is not None and abs(LINE_RMSE - 15.780) < 0.01, f"LINE_RMSE = {LINE_RMSE}"
+      assert X_poly is not None and np.allclose(X_poly[0], [5.4177, 29.3514], atol=1e-3), f"X_poly[0] = {None if X_poly is None else X_poly[0]}"
+      assert quad is not None and abs(quad.intercept_ - 38.264) < 0.01 and np.allclose(quad.coef_, [31.244, -4.1716], atol=0.01), f"{quad.intercept_}, {quad.coef_}"
+      assert QUAD_RMSE is not None and abs(QUAD_RMSE - 7.813) < 0.01, f"QUAD_RMSE = {QUAD_RMSE}"
+      assert PEAK_HOUR is not None and abs(PEAK_HOUR - 3.745) < 0.01, f"PEAK_HOUR = {PEAK_HOUR}"
+    hint: "PEAK_HOUR = -quad.coef_[0] / (2 * quad.coef_[1]): the top of a parabola ax² + bx + c is at x = −b / 2a."
+  - prompt: "Degree 1 is bad on both sides (about 15.4 / 17.8): underfitting. Degree 2 is about 8 on both, the noise level. Trained on only 15 slots, degree 10 scores under 4 on them and over 100 on the validation slots: overfitting."
+    tests: |
+      import numpy as np
+      assert set(SCORES) >= {1, 2, 10}, f"SCORES has {sorted(SCORES)}"
+      assert np.allclose(SCORES[1], [15.419, 17.806], atol=0.01), f"SCORES[1] = {SCORES[1]}"
+      assert np.allclose(SCORES[2], [7.980, 7.400], atol=0.01), f"SCORES[2] = {SCORES[2]}"
+      assert np.allclose(SCORES[10], [7.511, 7.492], atol=0.05), f"SCORES[10] = {SCORES[10]}"
+      assert SMALL_10 is not None and SMALL_10[0] < 4 and SMALL_10[1] > 100, f"SMALL_10 = {SMALL_10}"
+    hint: "for d in (1, 2, 10): model = poly_model(d).fit(X_train, y_train); SCORES[d] = (root_mean_squared_error(y_train, model.predict(X_train)), root_mean_squared_error(y_val, model.predict(X_val))). For SMALL_10 fit on X_train[:15], y_train[:15]."
+  - prompt: "The line's curves meet high (about 15 and 18 sticks at 80 slots): more data won't help it. Degree 10 starts with a huge gap (perfect on 5 slots, far off on the validation slots) that closes to about 7.5 on both sides."
+    tests: |
+      import numpy as np
+      for name, arr in (("LINE_TRAIN", LINE_TRAIN), ("LINE_VAL", LINE_VAL), ("P10_TRAIN", P10_TRAIN), ("P10_VAL", P10_VAL)):
+          assert arr is not None and len(arr) == 80, f"{name} needs 80 values (k = 1 … 80)"
+      assert abs(LINE_TRAIN[-1] - 15.419) < 0.01 and abs(LINE_VAL[-1] - 17.806) < 0.01, f"line at 80: {LINE_TRAIN[-1]}, {LINE_VAL[-1]}"
+      assert abs(LINE_TRAIN[19] - 15.01) < 0.01 and abs(LINE_VAL[19] - 16.00) < 0.01, f"line at 20: {LINE_TRAIN[19]}, {LINE_VAL[19]}"
+      assert P10_TRAIN[4] < 0.01 and P10_VAL[4] > 20, f"degree 10 at 5 slots: {P10_TRAIN[4]}, {P10_VAL[4]}"
+      assert abs(P10_TRAIN[-1] - 7.511) < 0.05 and abs(P10_VAL[-1] - 7.492) < 0.05, f"degree 10 at 80: {P10_TRAIN[-1]}, {P10_VAL[-1]}"
+    hint: "for k in range(1, len(X_train) + 1): model.fit(X_train[:k], y_train[:k]); train_errors.append(root_mean_squared_error(y_train[:k], model.predict(X_train[:k]))); val_errors.append(root_mean_squared_error(y_val, model.predict(X_val)))"
+  - prompt: "Two features at degree 3 become 9: a, b, a², ab, b², a³, a²b, ab², b³."
+    tests: |
+      assert N_FEATURES == 9, f"N_FEATURES = {N_FEATURES}"
+    hint: "Uncomment the line, or print the names: PolynomialFeatures(degree=3, include_bias=False).fit(np.zeros((1, 2))).get_feature_names_out(['a', 'b'])"

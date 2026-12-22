@@ -1,0 +1,85 @@
+# Week 5 · Day 3 practice
+id: ml-w05-d3-sgd
+kind: python
+title: "One spoon, a few spoons, or the whole pot"
+description: "Train the Yaba flats model one random flat at a time with a learning schedule, compare batch sizes of 1, 20 and all 155, then let scikit-learn's SGDRegressor do it."
+files: [lagos_housing.csv]
+starter: |
+  import numpy as np
+  import pandas as pd
+  import matplotlib.pyplot as plt
+  from sklearn.preprocessing import StandardScaler
+  from sklearn.linear_model import SGDRegressor
+
+  df = pd.read_csv("lagos_housing.csv")
+  flats = df[(df["area"] == "Yaba") & (df["property_type"] == "flat")].dropna(subset=["size_sqm"])
+  size = flats["size_sqm"].to_numpy()
+  y = flats["price_m"].to_numpy()
+  m = len(y)
+  z = (size - size.mean()) / size.std()
+  Xb = np.c_[np.ones(m), z]
+
+  def cost(theta):
+      return np.mean((Xb @ theta - y) ** 2)
+
+  BEST = cost(np.linalg.inv(Xb.T @ Xb) @ Xb.T @ y)   # the lowest cost possible: about 170.57
+
+  # 1. Stochastic gradient descent with Géron's learning schedule.
+  t0, t1 = 5, 50
+  def learning_schedule(t):
+      pass   # t0 / (t + t1)
+
+  ETA_FIRST = None   # learning_schedule(0)
+  ETA_LAST = None    # the rate at the very last step of 50 epochs: learning_schedule(50 * m - 1)
+
+  rng = np.random.default_rng(42)
+  theta = np.zeros(2)
+  # for epoch in range(50):
+  #     for i in range(m):
+  #         k = rng.integers(m)                      # one random flat
+  #         xi, yi = Xb[k], y[k]
+  #         gradients = 2 * xi * (xi @ theta - yi)   # the slope from that ONE flat
+  #         theta = theta - learning_schedule(epoch * m + i) * gradients
+  THETA_SGD = None
+  COST_SGD = None
+
+  # 2. The same job with three batch sizes, a fixed eta of 0.05, 50 epochs each.
+  def train(batch_size, eta=0.05, epochs=50, seed=42):
+      # Each epoch: shuffle the flats (rng.permutation(m)), then walk through them
+      # batch_size at a time, taking one step per batch with the batch's average gradient:
+      #   2 / len(b) * Xb[b].T @ (Xb[b] @ theta - y[b])
+      # Return (theta, number_of_steps).
+      pass
+
+  # COST_1, STEPS_1 = ...     batch_size 1 (stochastic)
+  # COST_20, STEPS_20 = ...   batch_size 20 (mini-batch)
+  # COST_ALL, STEPS_ALL = ... batch_size m (batch)
+  COST_1 = COST_20 = COST_ALL = None
+  STEPS_1 = STEPS_20 = STEPS_ALL = None
+
+  # 3. scikit-learn does stochastic gradient descent for you.
+  X_scaled = None    # StandardScaler().fit_transform(flats[["size_sqm"]])
+  sgd_reg = None     # SGDRegressor(max_iter=1000, tol=1e-3, penalty=None, eta0=0.01, random_state=42).fit(X_scaled, y)
+tasks:
+  - prompt: "The schedule starts at 0.1 and has shrunk to about 0.00064 by the last step. Fifty epochs of one-flat steps land within 0.05 of the best cost: about [55.60, 17.42]."
+    tests: |
+      import numpy as np
+      assert ETA_FIRST is not None and abs(ETA_FIRST - 0.1) < 1e-12, f"ETA_FIRST = {ETA_FIRST}"
+      assert ETA_LAST is not None and abs(ETA_LAST - 5 / (50 * m - 1 + 50)) < 1e-12, f"ETA_LAST = {ETA_LAST}"
+      assert THETA_SGD is not None and np.allclose(THETA_SGD, [55.601, 17.418], atol=0.01), f"THETA_SGD = {THETA_SGD}"
+      assert COST_SGD is not None and abs(COST_SGD - 170.610) < 0.005 and COST_SGD - BEST < 0.05, f"COST_SGD = {COST_SGD}, best {BEST}"
+    hint: "learning_schedule: return t0 / (t + t1). Uncomment the loop, then THETA_SGD = theta; COST_SGD = cost(theta)."
+  - prompt: "Same eta, same 50 epochs: one flat per step takes 7,750 steps and ends at a cost of about 242 (still bouncing); batches of 20 take 400 steps and end near 172; the whole batch takes 50 steps and ends at 170.66."
+    tests: |
+      assert (STEPS_1, STEPS_20, STEPS_ALL) == (7750, 400, 50), f"steps {STEPS_1}, {STEPS_20}, {STEPS_ALL}"
+      assert COST_1 is not None and abs(COST_1 - 242.02) < 0.05, f"COST_1 = {COST_1}"
+      assert COST_20 is not None and abs(COST_20 - 171.975) < 0.01, f"COST_20 = {COST_20}"
+      assert COST_ALL is not None and abs(COST_ALL - 170.66) < 0.01, f"COST_ALL = {COST_ALL}"
+    hint: "rng = np.random.default_rng(seed); theta = np.zeros(2); steps = 0; for each epoch: idx = rng.permutation(m); for s in range(0, m, batch_size): b = idx[s:s + batch_size]; theta = theta - eta * 2 / len(b) * Xb[b].T @ (Xb[b] @ theta - y[b]); steps += 1. Then theta, steps = train(1); COST_1, STEPS_1 = cost(theta), steps."
+  - prompt: "SGDRegressor stops by itself after 47 epochs at about ₦55.39m + ₦17.43m per standard deviation, within 0.01 of the best cost."
+    tests: |
+      import numpy as np
+      assert sgd_reg is not None and sgd_reg.n_iter_ == 47, f"n_iter_ = {None if sgd_reg is None else sgd_reg.n_iter_}"
+      assert abs(sgd_reg.intercept_[0] - 55.394) < 0.01 and abs(sgd_reg.coef_[0] - 17.435) < 0.01, f"{sgd_reg.intercept_}, {sgd_reg.coef_}"
+      assert cost(np.r_[sgd_reg.intercept_, sgd_reg.coef_]) - BEST < 0.01
+    hint: "X_scaled = StandardScaler().fit_transform(flats[['size_sqm']]); sgd_reg = SGDRegressor(max_iter=1000, tol=1e-3, penalty=None, eta0=0.01, random_state=42).fit(X_scaled, y)"

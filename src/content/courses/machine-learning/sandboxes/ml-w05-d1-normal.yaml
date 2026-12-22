@@ -1,0 +1,78 @@
+# Week 5 · Day 1 practice
+id: ml-w05-d1-normal
+kind: python
+title: "Find the best line in one calculation"
+description: "Write a linear model's prediction and its cost yourself, solve the Normal Equation for three Yaba flats, then for all 155 Yaba flats in the housing data, and check your answer against scikit-learn."
+files: [lagos_housing.csv]
+starter: |
+  import numpy as np
+  import pandas as pd
+  import matplotlib.pyplot as plt
+  from sklearn.linear_model import LinearRegression
+
+  # Three Yaba flats from the lesson: size in m², price in ₦ millions.
+  sizes = np.array([60.0, 80.0, 100.0])
+  prices = np.array([30.0, 38.0, 49.0])
+
+  # 1. The model: prediction = theta0 + theta1 × size.
+  def predict(theta, size):
+      pass   # theta[0] + theta[1] * size
+
+  # The cost: the mean of the squared errors (MSE).
+  def mse(theta, sizes, prices):
+      pass   # np.mean((predict(theta, sizes) - prices) ** 2)
+
+  print("prediction for 100 m²:", predict((1, 0.475), 100))
+  print("MSE of the lesson's line:", mse((1, 0.475), sizes, prices))
+
+  # 2. The Normal Equation: theta = inv(XbᵀXb) · Xbᵀ · y
+  # Xb is X with a column of 1s in front (x0 = 1 for the bias term).
+  Xb = None        # np.c_[np.ones(3), sizes]
+  THETA_3 = None   # np.linalg.inv(Xb.T @ Xb) @ Xb.T @ prices
+
+  # 3. Every Yaba flat in the housing data that has a size.
+  df = pd.read_csv("lagos_housing.csv")
+  flats = None     # df[(df["area"] == "Yaba") & (df["property_type"] == "flat")].dropna(subset=["size_sqm"])
+  # X = flats[["size_sqm"]].to_numpy(); y = flats["price_m"].to_numpy()
+  THETA = None     # the Normal Equation again, on all of them
+  lin_reg = None   # LinearRegression().fit(X, y): should agree with THETA
+  PRICE_100 = None # THETA's prediction for a 100 m² flat
+  RMSE = None      # the square root of the MSE over all the flats
+
+  # 4. Two features: size AND building age.
+  THETA_2 = None   # [bias, per m², per year of age]
+  RMSE_2 = None
+
+  # Draw it: the flats and your line.
+  # plt.scatter(X[:, 0], y, s=10, label="Yaba flats")
+  # line_x = np.array([50, 200]); plt.plot(line_x, THETA[0] + THETA[1] * line_x, "r-", label="Normal Equation")
+  # plt.xlabel("Size (m²)"); plt.ylabel("Price (₦m)"); plt.legend(); plt.show()
+tasks:
+  - prompt: "predict((1, 0.475), 100) is 48.5, and the lesson's line has an MSE of 0.5 on the three flats."
+    tests: |
+      assert predict((1, 0.475), 100) is not None and abs(predict((1, 0.475), 100) - 48.5) < 1e-9, f"predict((1, 0.475), 100) = {predict((1, 0.475), 100)}"
+      assert mse((1, 0.475), sizes, prices) is not None and abs(mse((1, 0.475), sizes, prices) - 0.5) < 1e-9, f"mse = {mse((1, 0.475), sizes, prices)}"
+      assert abs(mse((0, 0.5), sizes, prices) - 5 / 3) < 1e-9, "mse((0, 0.5), …) should be 1.667 (errors 0, 2 and 1): check the formula"
+    hint: "predict: return theta[0] + theta[1] * size. mse: return np.mean((predict(theta, sizes) - prices) ** 2)."
+  - prompt: "The Normal Equation on the three flats gives theta = [1, 0.475], the same line you worked out by hand."
+    tests: |
+      import numpy as np
+      assert Xb is not None and np.shape(Xb) == (3, 2), "Xb needs a column of 1s and a column of sizes: np.c_[np.ones(3), sizes]"
+      assert THETA_3 is not None and np.allclose(np.ravel(THETA_3), [1.0, 0.475], atol=1e-6), f"THETA_3 = {THETA_3}"
+      assert "inv(" in __code__ or "pinv(" in __code__ or "solve(" in __code__, "compute it with the Normal Equation (np.linalg.inv), not with LinearRegression"
+    hint: "Xb = np.c_[np.ones(3), sizes]; THETA_3 = np.linalg.inv(Xb.T @ Xb) @ Xb.T @ prices"
+  - prompt: "155 Yaba flats: price ≈ ₦0.80m + ₦0.452m per m², the same answer LinearRegression finds. A 100 m² flat comes out at about ₦46.0m, and the line is off by about ₦13.1m (RMSE)."
+    tests: |
+      import numpy as np
+      assert flats is not None and len(flats) == 155, f"{None if flats is None else len(flats)} flats: Yaba, property_type 'flat', with a size"
+      assert THETA is not None and np.allclose(np.ravel(THETA), [0.7983, 0.45221], atol=1e-3), f"THETA = {THETA}"
+      assert lin_reg is not None and abs(float(np.ravel(lin_reg.intercept_)[0]) - float(np.ravel(THETA)[0])) < 1e-6 and abs(float(np.ravel(lin_reg.coef_)[0]) - float(np.ravel(THETA)[1])) < 1e-8, "lin_reg should agree with THETA"
+      assert PRICE_100 is not None and abs(float(np.ravel(PRICE_100)[0]) - 46.019) < 0.01, f"PRICE_100 = {PRICE_100}"
+      assert RMSE is not None and abs(float(RMSE) - 13.060) < 0.01, f"RMSE = {RMSE}"
+    hint: "X = flats[['size_sqm']].to_numpy(); y = flats['price_m'].to_numpy(); Xb_all = np.c_[np.ones(len(X)), X]; THETA = np.linalg.inv(Xb_all.T @ Xb_all) @ Xb_all.T @ y; RMSE = np.sqrt(np.mean((Xb_all @ THETA - y) ** 2))"
+  - prompt: "Add building age: each year of age takes about ₦0.68m off the price, and the RMSE falls to about ₦12.1m."
+    tests: |
+      import numpy as np
+      assert THETA_2 is not None and np.allclose(np.ravel(THETA_2), [7.360, 0.45718, -0.68486], atol=2e-3), f"THETA_2 = {THETA_2}"
+      assert RMSE_2 is not None and abs(float(RMSE_2) - 12.139) < 0.01, f"RMSE_2 = {RMSE_2}"
+    hint: "X2 = flats[['size_sqm', 'building_age']].to_numpy(); X2b = np.c_[np.ones(len(X2)), X2]; THETA_2 = np.linalg.inv(X2b.T @ X2b) @ X2b.T @ y"

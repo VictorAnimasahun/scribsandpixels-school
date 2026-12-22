@@ -1,0 +1,465 @@
+# Machine Learning · Week 5 quizzes. Format and rules: src/content/QUIZZES.md
+week: 5
+days:
+
+  # ─────────────────────────── DAY 1 ───────────────────────────
+  - day: 1
+    gate:
+      title: "Checkpoint: Week 4 review"
+      covers: "Week 4: classification, the confusion matrix, precision and recall, F1 and the threshold, ROC, many classes and error analysis, the fraud threshold in naira"
+      blueprint: { easy: 2, medium: 3, hard: 1 }
+      bank:
+        - { id: ml-w05-d1-g01, difficulty: easy, type: mcq, prompt: "Is this POS payment fraud? is…", choices: ["binary classification", "regression", "multiclass classification", "clustering"], answer: 0 }
+        - { id: ml-w05-d1-g02, difficulty: easy, type: mcq, prompt: "A false alarm, in the four boxes:", choices: ["false positive", "false negative", "true negative", "true positive"], answer: 0 }
+        - { id: ml-w05-d1-g03, difficulty: easy, type: mcq, prompt: "Of all the real frauds, the share the model caught:", choices: ["recall", "precision", "accuracy", "specificity"], answer: 0 }
+        - { id: ml-w05-d1-g04, difficulty: easy, type: truefalse, prompt: "Raising the threshold can only lower recall or keep it the same.", answer: true, explain: "You flag fewer cases, so you can't catch more of the real ones." }
+        - { id: ml-w05-d1-g05, difficulty: easy, type: mcq, prompt: "A ROC AUC of 0.5 means…", choices: ["no better than guessing at random", "a perfect model", "half the frauds caught", "50% precision"], answer: 0 }
+        - { id: ml-w05-d1-g06, difficulty: easy, type: mcq, prompt: "One-versus-the-rest for the ten digits trains…", choices: ["10 detectors", "45 detectors", "1 detector", "100 detectors"], answer: 0 }
+        - id: ml-w05-d1-g07
+          difficulty: medium
+          type: text
+          prompt: "TP 30, FP 10, FN 20. Precision in %?"
+          accept: ["75", "75%"]
+          explain: "30 / (30 + 10) = 75%."
+        - id: ml-w05-d1-g08
+          difficulty: medium
+          type: text
+          prompt: "TP 30, FP 10, FN 20. Recall in %?"
+          accept: ["60", "60%"]
+          explain: "30 / (30 + 20) = 60%."
+        - { id: ml-w05-d1-g09, difficulty: medium, type: mcq, prompt: "Precision 1.0 and recall 0.1. F1 is about…", choices: ["0.18", "0.55", "1.0", "0.1"], answer: 0, explain: "2 × 1.0 × 0.1 / 1.1: the harmonic mean punishes the weak side." }
+        - { id: ml-w05-d1-g10, difficulty: medium, type: mcq, prompt: "Why did Week 4's fraud forest flag nothing at a threshold of 0.5?", choices: ["fraud is rare, so it was almost never more than 50% sure", "the forest was broken", "0.5 is too low", "it had no probabilities"], answer: 0 }
+        - { id: ml-w05-d1-g11, difficulty: medium, type: mcq, prompt: "The positive class is rare. Which curve should you trust more?", choices: ["the precision/recall curve", "the ROC curve", "the learning curve", "neither"], answer: 0 }
+        - { id: ml-w05-d1-g12, difficulty: medium, type: mcq, prompt: "Missed fraud costs its amount, a false alarm ₦1,000. The cheapest threshold for the forest was…", choices: ["far below 0.5 (about 0.04)", "exactly 0.5", "above 0.9", "1.0"], answer: 0 }
+        - id: ml-w05-d1-g13
+          difficulty: medium
+          type: text
+          prompt: "What does this print?"
+          code: |
+            import numpy as np
+            y = np.array([1, 0, 1, 1, 0])
+            pred = np.array([1, 1, 0, 1, 0])
+            print(((pred == 1) & (y == 1)).sum())
+          accept: ["2"]
+          explain: "True positives: the rows where it said 1 and the truth is 1 (the first and the fourth)."
+        - { id: ml-w05-d1-g14, difficulty: medium, type: mcq, prompt: "Tagging a photo with every friend who appears in it is…", choices: ["multilabel classification", "multiclass classification", "regression", "binary classification"], answer: 0 }
+        - { id: ml-w05-d1-g15, difficulty: medium, type: mcq, prompt: "In error analysis, why divide each row of the confusion matrix by its total?", choices: ["so a common digit doesn't look worse just for being common", "to make the diagonal 1", "to remove the mistakes", "to scale the pixels"], answer: 0 }
+        - { id: ml-w05-d1-g16, difficulty: hard, type: mcq, prompt: "Kemi's alarm: FPR 1%, but 40% of its alarms are false. How?", choices: ["innocent payments are so many that 1% of them is a lot of alarms", "a bug in the formula", "the FPR includes the frauds", "precision ignores false positives"], answer: 0 }
+        - { id: ml-w05-d1-g17, difficulty: hard, type: mcq, prompt: "Sorting letters into 36 states plus the FCT with one-versus-one needs…", choices: ["666 detectors", "37 detectors", "74 detectors", "1,369 detectors"], answer: 0, explain: "37 × 36 / 2 = 666." }
+        - { id: ml-w05-d1-g18, difficulty: hard, type: mcq, prompt: "A false alarm now costs ₦5,000 instead of ₦1,000. The best threshold…", choices: ["rises: fewer alarms, more missed fraud", "falls: more alarms", "stays the same", "becomes 0.5"], answer: 0 }
+    quizzes:
+      - kind: rapid-fire
+        title: "The line and its cost"
+        secondsPerQuestion: 10
+        questions:
+          - { id: ml-w05-d1-rf01, difficulty: easy, type: mcq, prompt: "In price = θ₀ + θ₁ × size, θ₀ is the…", choices: ["bias term (intercept)", "weight on size", "learning rate", "cost"], answer: 0 }
+          - { id: ml-w05-d1-rf02, difficulty: easy, type: mcq, prompt: "In price = θ₀ + θ₁ × size, θ₁ is the…", choices: ["weight on size", "bias term", "MSE", "number of features"], answer: 0 }
+          - { id: ml-w05-d1-rf03, difficulty: easy, type: mcq, prompt: "Training a linear model means…", choices: ["finding the θ with the lowest cost", "choosing the features", "scaling the data", "testing it once"], answer: 0 }
+          - { id: ml-w05-d1-rf04, difficulty: easy, type: mcq, prompt: "MSE stands for…", choices: ["mean squared error", "mean scaled estimate", "model selection error", "maximum squared error"], answer: 0 }
+          - { id: ml-w05-d1-rf05, difficulty: easy, type: truefalse, prompt: "The θ with the lowest MSE also has the lowest RMSE.", answer: true }
+          - { id: ml-w05-d1-rf06, difficulty: easy, type: mcq, prompt: "The formula that gives the best θ in one go:", choices: ["the Normal Equation", "gradient descent", "softmax", "the sigmoid"], answer: 0 }
+          - { id: ml-w05-d1-rf07, difficulty: easy, type: mcq, prompt: "X_b is X with…", choices: ["a column of 1s in front", "the prices added", "the test rows removed", "every value scaled"], answer: 0 }
+          - { id: ml-w05-d1-rf08, difficulty: easy, type: mcq, prompt: "The ᵀ in X_bᵀ means…", choices: ["transpose (turned sideways)", "inverse", "total", "theta"], answer: 0 }
+          - { id: ml-w05-d1-rf09, difficulty: easy, type: mcq, prompt: "scikit-learn's LinearRegression solves it with…", choices: ["SVD (the pseudoinverse)", "gradient descent", "a decision tree", "softmax"], answer: 0 }
+          - { id: ml-w05-d1-rf10, difficulty: easy, type: mcq, prompt: "Double the features, and the Normal Equation gets about…", choices: ["5 to 8 times slower", "twice as slow", "no slower", "100 times slower"], answer: 0 }
+      - kind: brain-teaser
+        title: "Fit it by hand"
+        questions:
+          - id: ml-w05-d1-bt01
+            difficulty: medium
+            type: text
+            prompt: "A line misses three flats by 0.5, −1 and 0.5 (₦m). What is its MSE?"
+            accept: ["0.5"]
+            explain: "(0.25 + 1 + 0.25) / 3 = 0.5."
+          - id: ml-w05-d1-bt02
+            difficulty: medium
+            type: text
+            prompt: "θ = (1, 0.475). The predicted price of a 120 m² flat, in ₦m?"
+            accept: ["58", "58.0", "₦58m", "58m"]
+            explain: "1 + 0.475 × 120 = 58."
+          - id: ml-w05-d1-bt03
+            difficulty: hard
+            type: text
+            prompt: "What does this print?"
+            code: |
+              import numpy as np
+              Xb = np.c_[np.ones(3), [1.0, 2.0, 3.0]]
+              y = np.array([3.0, 5.0, 7.0])
+              print(np.round(np.linalg.inv(Xb.T @ Xb) @ Xb.T @ y, 2))
+            accept: ["[1. 2.]", "[1, 2]", "[1.0, 2.0]"]
+            explain: "The points lie exactly on y = 1 + 2x, so the Normal Equation finds θ = (1, 2)."
+          - { id: ml-w05-d1-bt04, difficulty: hard, type: mcq, prompt: "The Surulere line has a bias of −1.75 (₦m). The best reading?", choices: ["the line only describes sizes like the ones it learned from", "a tiny flat really costs less than nothing", "the data must be wrong", "the Normal Equation failed"], answer: 0 }
+
+  # ─────────────────────────── DAY 2 ───────────────────────────
+  - day: 2
+    gate:
+      title: "Checkpoint: the line and the Normal Equation"
+      covers: "Week 5 · Day 1: the linear model, the bias and weights, the MSE, the best line by hand, the Normal Equation, its cost with many features"
+      blueprint: { easy: 2, medium: 3, hard: 1 }
+      bank:
+        - { id: ml-w05-d2-g01, difficulty: easy, type: mcq, prompt: "A linear model's prediction is…", choices: ["a weighted sum of the features, plus a bias", "the average price", "the largest feature", "a probability"], answer: 0 }
+        - { id: ml-w05-d2-g02, difficulty: easy, type: mcq, prompt: "The cost function measures…", choices: ["how badly the model fits the training data", "how long training takes", "the number of features", "the test score"], answer: 0 }
+        - { id: ml-w05-d2-g03, difficulty: easy, type: truefalse, prompt: "The Normal Equation needs a learning rate.", answer: false, explain: "It's a closed-form formula: no steps, no learning rate." }
+        - { id: ml-w05-d2-g04, difficulty: easy, type: mcq, prompt: "The bias term θ₀ is multiplied by…", choices: ["x₀, which is always 1", "the size", "θ₁", "zero"], answer: 0 }
+        - { id: ml-w05-d2-g05, difficulty: easy, type: mcq, prompt: "The best line for the three Yaba flats in the lesson:", choices: ["₦1m + ₦0.475m per m²", "₦0.475m + ₦1m per m²", "a flat ₦39m", "₦80m + ₦0.39m per m²"], answer: 0 }
+        - { id: ml-w05-d2-g06, difficulty: easy, type: mcq, prompt: "Yaba flats in the housing data that have a size:", choices: ["155", "160", "3,000", "290"], answer: 0 }
+        - id: ml-w05-d2-g07
+          difficulty: medium
+          type: text
+          prompt: "A line misses three flats by 1, −2 and 1 (₦m). What is its MSE?"
+          accept: ["2", "2.0"]
+          explain: "(1 + 4 + 1) / 3 = 2."
+        - id: ml-w05-d2-g08
+          difficulty: medium
+          type: text
+          prompt: "θ = (0.8, 0.452). The predicted price of a 150 m² flat, in ₦m, to one decimal?"
+          accept: ["68.6", "₦68.6m", "68.6m"]
+          explain: "0.8 + 0.452 × 150 = 0.8 + 67.8 = 68.6."
+        - { id: ml-w05-d2-g09, difficulty: medium, type: mcq, prompt: "Adding building age to the Yaba model, each extra year…", choices: ["takes about ₦0.68m off the price", "adds about ₦0.68m", "changes nothing", "takes about ₦6.8m off"], answer: 0 }
+        - { id: ml-w05-d2-g10, difficulty: medium, type: mcq, prompt: "Why square the errors in the MSE?", choices: ["misses in either direction count, and big misses count extra", "to make the numbers smaller", "to keep the signs", "the Normal Equation requires it"], answer: 0 }
+        - id: ml-w05-d2-g11
+          difficulty: medium
+          type: text
+          prompt: "What does this print?"
+          code: |
+            import numpy as np
+            errors = np.array([0.5, -1.0, 0.5])
+            print(np.mean(errors ** 2))
+          accept: ["0.5"]
+        - { id: ml-w05-d2-g12, difficulty: medium, type: mcq, prompt: "The slope by hand is…", choices: ["Σ(size gap × price gap) / Σ(size gap²)", "average price / average size", "the largest price / the largest size", "Σ price / Σ size"], answer: 0 }
+        - { id: ml-w05-d2-g13, difficulty: medium, type: mcq, prompt: "A closed-form solution means…", choices: ["a formula gives the answer directly", "it improves step by step", "it only works on the test set", "it can't be computed"], answer: 0 }
+        - { id: ml-w05-d2-g14, difficulty: medium, type: mcq, prompt: "The Normal Equation and LinearRegression on the 155 Yaba flats gave…", choices: ["the same θ", "very different θ", "LinearRegression failed", "the Normal Equation failed"], answer: 0 }
+        - { id: ml-w05-d2-g15, difficulty: medium, type: mcq, prompt: "Where does the Normal Equation struggle?", choices: ["100,000 features", "1,000,000 rows and 3 features", "3 rows and 2 features", "155 flats"], answer: 0 }
+        - { id: ml-w05-d2-g16, difficulty: hard, type: mcq, prompt: "Once trained, predicting with twice as many features takes about…", choices: ["twice as long", "8 times as long", "the same time", "4 times as long"], answer: 0, explain: "Training is the expensive part; predictions grow in a straight line with the features." }
+        - { id: ml-w05-d2-g17, difficulty: hard, type: mcq, prompt: "For the three flats, X_bᵀX_b = [[3, 240], [240, 20,000]]. The 3 is…", choices: ["the number of flats", "the bias", "the slope", "the MSE"], answer: 0, explain: "It's the sum of the column of 1s: one per flat." }
+        - { id: ml-w05-d2-g18, difficulty: hard, type: mcq, prompt: "Géron's data came from y = 4 + 3x plus noise, yet he got θ = (4.215, 2.770). Why?", choices: ["noise makes the exact numbers impossible to recover", "a bug in NumPy", "too few features", "the learning rate was wrong"], answer: 0 }
+    quizzes:
+      - kind: rapid-fire
+        title: "Down the hill"
+        secondsPerQuestion: 10
+        questions:
+          - { id: ml-w05-d2-rf01, difficulty: easy, type: mcq, prompt: "The size of each gradient-descent step is set by…", choices: ["the learning rate η", "the bias", "the MSE", "the tolerance"], answer: 0 }
+          - { id: ml-w05-d2-rf02, difficulty: easy, type: mcq, prompt: "Gradient descent starts from…", choices: ["random (or zero) parameters", "the Normal Equation's answer", "the test set", "the best θ"], answer: 0 }
+          - { id: ml-w05-d2-rf03, difficulty: easy, type: truefalse, prompt: "Too high a learning rate can make gradient descent diverge.", answer: true }
+          - { id: ml-w05-d2-rf04, difficulty: easy, type: mcq, prompt: "Too small a learning rate…", choices: ["works, but takes many steps", "diverges", "overfits", "never moves at all"], answer: 0 }
+          - { id: ml-w05-d2-rf05, difficulty: easy, type: mcq, prompt: "A linear model's MSE is…", choices: ["convex: one bowl, one bottom", "full of local minima", "completely flat", "different every run"], answer: 0 }
+          - { id: ml-w05-d2-rf06, difficulty: easy, type: mcq, prompt: "A dip that isn't the lowest point:", choices: ["a local minimum", "the global minimum", "a plateau", "the gradient"], answer: 0 }
+          - { id: ml-w05-d2-rf07, difficulty: easy, type: mcq, prompt: "One step of gradient descent: θ ←", choices: ["θ − η × gradient", "θ + η × gradient", "η − θ", "θ × η"], answer: 0 }
+          - { id: ml-w05-d2-rf08, difficulty: easy, type: mcq, prompt: "Before gradient descent, features should be…", choices: ["scaled", "squared", "removed", "sorted"], answer: 0 }
+          - { id: ml-w05-d2-rf09, difficulty: easy, type: mcq, prompt: "Gradient descent that uses all the data for every step:", choices: ["batch gradient descent", "stochastic gradient descent", "mini-batch gradient descent", "the Normal Equation"], answer: 0 }
+          - { id: ml-w05-d2-rf10, difficulty: easy, type: mcq, prompt: "Stop when the gradient's length is below…", choices: ["the tolerance ε", "the learning rate", "exactly zero", "the bias"], answer: 0 }
+      - kind: brain-teaser
+        title: "Take the steps"
+        questions:
+          - id: ml-w05-d2-bt01
+            difficulty: medium
+            type: text
+            prompt: "cost(t) = (t − 3)² + 2, slope 2 × (t − 3). From t = 0 with η = 0.1, where is t after one step?"
+            accept: ["0.6"]
+            explain: "0 − 0.1 × 2 × (0 − 3) = 0.6."
+          - id: ml-w05-d2-bt02
+            difficulty: medium
+            type: text
+            prompt: "What does this print?"
+            code: |
+              t = 0.0
+              for _ in range(2):
+                  t = t - 0.5 * 2 * (t - 4)
+              print(t)
+            accept: ["4.0", "4"]
+            explain: "With this bowl, η = 0.5 jumps straight to the bottom (4) in one step, and stays there."
+          - id: ml-w05-d2-bt03
+            difficulty: hard
+            type: text
+            prompt: "Same bowl, cost(t) = (t − 3)² + 2, from t = 0 but with η = 1.1. Where is t after two steps?"
+            accept: ["-1.32", "−1.32"]
+            explain: "0 → 6.6 → 6.6 − 1.1 × 2 × 3.6 = −1.32: across the valley, further away each time."
+          - { id: ml-w05-d2-bt04, difficulty: hard, type: mcq, prompt: "Raw sizes in m², η = 0.00001: after 1,000 steps the slope is right but the bias is near 0. Why?", choices: ["the bowl is stretched: the bias lies along a long, gentle valley", "the bias is never trained", "η is too big", "the data is wrong"], answer: 0 }
+
+  # ─────────────────────────── DAY 3 ───────────────────────────
+  - day: 3
+    gate:
+      title: "Checkpoint: gradient descent"
+      covers: "Week 5 · Day 2: gradient descent, the learning rate, convex costs, local minima and plateaus, feature scaling, the gradient vector, tolerance"
+      blueprint: { easy: 2, medium: 3, hard: 1 }
+      bank:
+        - { id: ml-w05-d3-g01, difficulty: easy, type: mcq, prompt: "Gradient descent is like…", choices: ["walking downhill in fog by feeling the slope", "jumping straight to the bottom", "trying every θ", "asking an expert"], answer: 0 }
+        - { id: ml-w05-d3-g02, difficulty: easy, type: mcq, prompt: "η is called…", choices: ["the learning rate", "the gradient", "the bias", "the tolerance"], answer: 0 }
+        - { id: ml-w05-d3-g03, difficulty: easy, type: truefalse, prompt: "A linear regression's MSE has many local minima.", answer: false, explain: "It's convex: a single bowl." }
+        - { id: ml-w05-d3-g04, difficulty: easy, type: mcq, prompt: "On a plateau, gradient descent…", choices: ["moves very slowly", "jumps across", "diverges", "finds the bottom at once"], answer: 0 }
+        - { id: ml-w05-d3-g05, difficulty: easy, type: mcq, prompt: "On cost(t) = (t − 3)² + 2, which learning rate diverges?", choices: ["1.1", "0.1", "0.01", "0.5"], answer: 0 }
+        - { id: ml-w05-d3-g06, difficulty: easy, type: mcq, prompt: "A partial derivative asks…", choices: ["how fast the cost changes if I nudge just one parameter", "what the total cost is", "how many steps are left", "which feature is biggest"], answer: 0 }
+        - id: ml-w05-d3-g07
+          difficulty: medium
+          type: text
+          prompt: "cost(t) = (t − 3)² + 2, from t = 0 with η = 0.1. How many steps until t is within 0.01 of 3?"
+          accept: ["26"]
+          explain: "Each step leaves 80% of the gap: 3 × 0.8ⁿ < 0.01 first at n = 26."
+        - { id: ml-w05-d3-g08, difficulty: medium, type: mcq, prompt: "The gradient vector of the MSE is…", choices: ["(2 / m) X_bᵀ (X_b θ − y)", "X_bᵀ y", "(X_bᵀ X_b)⁻¹", "θ − η"], answer: 0 }
+        - { id: ml-w05-d3-g09, difficulty: medium, type: mcq, prompt: "At θ = (0, 0), the Yaba gradient was about (−110.8, −34.9). That means…", choices: ["both parameters should grow", "both should shrink", "it's already at the bottom", "it's diverging"], answer: 0, explain: "You step against the gradient: minus a negative number is a step up." }
+        - id: ml-w05-d3-g10
+          difficulty: medium
+          type: text
+          prompt: "What does this print?"
+          code: |
+            theta = 0.0
+            grad = -110.8
+            print(round(theta - 0.1 * grad, 2))
+          accept: ["11.08"]
+        - { id: ml-w05-d3-g11, difficulty: medium, type: mcq, prompt: "Raw Yaba sizes in m², η = 0.0001:", choices: ["blows up to nan", "converges quickly", "crawls but is fine", "gives the same as scaled"], answer: 0 }
+        - { id: ml-w05-d3-g12, difficulty: medium, type: mcq, prompt: "Scaled Yaba flats, 1,000 steps at η = 0.1, ended at…", choices: ["the Normal Equation's answer", "nan", "zero", "halfway there"], answer: 0 }
+        - { id: ml-w05-d3-g13, difficulty: medium, type: mcq, prompt: "Tolerance 0.001: η = 0.1 took 53 steps. η = 0.01 took…", choices: ["578", "53", "5", "5,300"], answer: 0 }
+        - { id: ml-w05-d3-g14, difficulty: medium, type: mcq, prompt: "300,000 features: batch gradient descent or the Normal Equation?", choices: ["gradient descent is much faster", "the Normal Equation is faster", "they're the same", "neither can work"], answer: 0 }
+        - { id: ml-w05-d3-g15, difficulty: medium, type: truefalse, prompt: "Scaling the features changes how well a plain linear regression can fit.", answer: false, explain: "The best fit is the same line in different units; scaling only makes gradient descent faster." }
+        - { id: ml-w05-d3-g16, difficulty: hard, type: mcq, prompt: "On the scaled flats, θ₁ = 17.46 means ₦17.46m per…", choices: ["standard deviation of size (38.6 m²)", "m²", "flat", "year of age"], answer: 0 }
+        - { id: ml-w05-d3-g17, difficulty: hard, type: mcq, prompt: "Why is one fixed η bad for unscaled features?", choices: ["a step safe in the steep direction is tiny in the gentle one", "η only works on the bias", "unscaled data has no gradient", "it isn't bad"], answer: 0 }
+        - { id: ml-w05-d3-g18, difficulty: hard, type: mcq, prompt: "Divide the tolerance by 10 for a more precise answer. Batch GD may need about…", choices: ["10 times as many steps", "the same number", "100 times as many", "half as many"], answer: 0, explain: "Géron's Convergence Rate box (p. 128): about O(1/ε) steps." }
+    quizzes:
+      - kind: rapid-fire
+        title: "Spoons and pots"
+        secondsPerQuestion: 10
+        questions:
+          - { id: ml-w05-d3-rf01, difficulty: easy, type: mcq, prompt: "Stochastic gradient descent steps on…", choices: ["one random example", "all the data", "a mini-batch", "the test set"], answer: 0 }
+          - { id: ml-w05-d3-rf02, difficulty: easy, type: mcq, prompt: "Mini-batch gradient descent steps on…", choices: ["a small random batch", "one example", "all the data", "the validation set"], answer: 0 }
+          - { id: ml-w05-d3-rf03, difficulty: easy, type: mcq, prompt: "One pass through the training data is…", choices: ["an epoch", "a batch", "a step", "a fold"], answer: 0 }
+          - { id: ml-w05-d3-rf04, difficulty: easy, type: truefalse, prompt: "SGD's cost falls smoothly at every step.", answer: false }
+          - { id: ml-w05-d3-rf05, difficulty: easy, type: mcq, prompt: "Shrinking the learning rate as training goes on:", choices: ["a learning schedule", "the tolerance", "regularization", "an epoch"], answer: 0 }
+          - { id: ml-w05-d3-rf06, difficulty: easy, type: mcq, prompt: "Which can learn from data too big for memory?", choices: ["SGD", "the Normal Equation", "SVD", "batch gradient descent"], answer: 0 }
+          - { id: ml-w05-d3-rf07, difficulty: easy, type: mcq, prompt: "Neural networks are usually trained with…", choices: ["mini-batch gradient descent", "the Normal Equation", "SVD", "a grid search"], answer: 0 }
+          - { id: ml-w05-d3-rf08, difficulty: easy, type: mcq, prompt: "Why are mini-batches fast on a GPU?", choices: ["it does many multiplications at once", "it skips data", "it needs no learning rate", "it's a smaller model"], answer: 0 }
+          - { id: ml-w05-d3-rf09, difficulty: easy, type: mcq, prompt: "scikit-learn's SGD for regression:", choices: ["SGDRegressor", "LinearRegression", "Ridge", "SGDClassifier"], answer: 0 }
+          - { id: ml-w05-d3-rf10, difficulty: easy, type: mcq, prompt: "50 epochs of SGD on 155 flats is…", choices: ["7,750 steps", "50 steps", "155 steps", "205 steps"], answer: 0 }
+      - kind: brain-teaser
+        title: "How many spoons?"
+        questions:
+          - id: ml-w05-d3-bt01
+            difficulty: medium
+            type: text
+            prompt: "Géron's schedule η = 5 / (t + 50). What is η at the very first step, t = 0?"
+            accept: ["0.1"]
+          - id: ml-w05-d3-bt02
+            difficulty: medium
+            type: text
+            prompt: "2,000,000 payments, mini-batches of 256. How many steps in one epoch?"
+            accept: ["7813", "7,813"]
+            explain: "2,000,000 / 256 = 7,812.5: the last, smaller batch makes 7,813."
+          - { id: ml-w05-d3-bt03, difficulty: hard, type: mcq, prompt: "Fixed η = 0.05, 50 epochs: one flat per step ended at a cost of 242, batches of 20 at 172. Why?", choices: ["one flat's slope pulls hard and noisily, so it never settles", "batches of 20 saw more epochs", "SGD has a bug", "242 is better than 172"], answer: 0 }
+          - { id: ml-w05-d3-bt04, difficulty: hard, type: mcq, prompt: "On a bumpy cost with local minima, SGD's noise…", choices: ["can help it jump out of a local minimum", "always traps it", "makes no difference", "makes it converge exactly"], answer: 0 }
+
+  # ─────────────────────────── DAY 4 ───────────────────────────
+  - day: 4
+    gate:
+      title: "Checkpoint: stochastic and mini-batch"
+      covers: "Week 5 · Day 3: stochastic gradient descent, epochs, learning schedules, mini-batches, SGDRegressor, choosing a method (Table 4-1)"
+      blueprint: { easy: 2, medium: 3, hard: 1 }
+      bank:
+        - { id: ml-w05-d4-g01, difficulty: easy, type: mcq, prompt: "Each step of batch gradient descent looks at…", choices: ["all the training data", "one example", "a small batch", "the test set"], answer: 0 }
+        - { id: ml-w05-d4-g02, difficulty: easy, type: mcq, prompt: "Each step of SGD looks at…", choices: ["one random example", "all the training data", "the validation set", "a sorted batch"], answer: 0 }
+        - { id: ml-w05-d4-g03, difficulty: easy, type: mcq, prompt: "Mini-batches of 20 on 155 flats: steps per epoch?", choices: ["8", "20", "155", "1"], answer: 0 }
+        - { id: ml-w05-d4-g04, difficulty: easy, type: truefalse, prompt: "With a learning schedule, SGD's steps get smaller over time.", answer: true }
+        - { id: ml-w05-d4-g05, difficulty: easy, type: mcq, prompt: "A schedule that cools the learning rate too fast…", choices: ["can freeze before reaching the bottom", "always finds the bottom faster", "diverges", "makes no difference"], answer: 0 }
+        - { id: ml-w05-d4-g06, difficulty: easy, type: mcq, prompt: "In Table 4-1, which needs no hyperparameters at all?", choices: ["the Normal Equation", "SGD", "mini-batch gradient descent", "batch gradient descent"], answer: 0 }
+        - id: ml-w05-d4-g07
+          difficulty: medium
+          type: text
+          prompt: "What does this print?"
+          code: |
+            t0, t1 = 5, 50
+            print(t0 / (450 + t1))
+          accept: ["0.01"]
+        - { id: ml-w05-d4-g08, difficulty: medium, type: mcq, prompt: "Why does SGD never quite settle with a fixed learning rate?", choices: ["each step follows one example's noisy slope", "it has no gradient", "the data changes", "it uses the test set"], answer: 0 }
+        - { id: ml-w05-d4-g09, difficulty: medium, type: mcq, prompt: "SGD with Géron's schedule ended at a cost of 170.61 on the Yaba flats. The best possible was…", choices: ["170.57", "242", "0", "13.06"], answer: 0 }
+        - { id: ml-w05-d4-g10, difficulty: medium, type: mcq, prompt: "SGDRegressor(tol=1e-3) stops when…", choices: ["an epoch improves the loss by less than 0.001", "the loss reaches 0.001", "it has seen 1,000 rows", "the learning rate hits 0.001"], answer: 0 }
+        - { id: ml-w05-d4-g11, difficulty: medium, type: mcq, prompt: "Millions of rows AND many features. Which method?", choices: ["SGD or mini-batch", "the Normal Equation", "SVD", "none of them"], answer: 0 }
+        - id: ml-w05-d4-g12
+          difficulty: medium
+          type: text
+          prompt: "1,000,000 rows, mini-batches of 1,000. How many steps in one epoch?"
+          accept: ["1000", "1,000"]
+        - { id: ml-w05-d4-g13, difficulty: medium, type: mcq, prompt: "Picking rng.integers(m) at every step means…", choices: ["some flats may be picked twice in an epoch, others never", "every flat is used exactly once", "the flats are sorted", "the test set is used"], answer: 0 }
+        - { id: ml-w05-d4-g14, difficulty: medium, type: mcq, prompt: "Must features be scaled before SGD?", choices: ["yes: same stretched-bowl problem as batch", "no: SGD doesn't care", "only the bias", "only for classification"], answer: 0 }
+        - { id: ml-w05-d4-g15, difficulty: medium, type: truefalse, prompt: "After training, the different gradient-descent methods give the same kind of model, and predict in the same way.", answer: true }
+        - { id: ml-w05-d4-g16, difficulty: hard, type: mcq, prompt: "A bank wants its model to keep learning from today's payments without starting again. Which method?", choices: ["SGD or mini-batch (online learning)", "the Normal Equation", "SVD", "batch gradient descent"], answer: 0 }
+        - { id: ml-w05-d4-g17, difficulty: hard, type: mcq, prompt: "Mini-batch walks closer to the minimum than SGD, but…", choices: ["it may find it harder to escape local minima", "it can never converge", "it needs the whole dataset in memory", "it ignores the learning rate"], answer: 0 }
+        - { id: ml-w05-d4-g18, difficulty: hard, type: mcq, prompt: "Halve t₀ in η = t₀ / (t + t₁). Every step becomes…", choices: ["half as big", "twice as big", "the same", "zero"], answer: 0 }
+    quizzes:
+      - kind: rapid-fire
+        title: "Bend the line"
+        secondsPerQuestion: 10
+        questions:
+          - { id: ml-w05-d4-rf01, difficulty: easy, type: mcq, prompt: "Adding x² as a feature of a linear model:", choices: ["polynomial regression", "logistic regression", "Lasso", "clustering"], answer: 0 }
+          - { id: ml-w05-d4-rf02, difficulty: easy, type: mcq, prompt: "PolynomialFeatures(degree=2, include_bias=False) turns [3] into…", choices: ["[3, 9]", "[9]", "[3, 6]", "[1, 3, 9]"], answer: 0 }
+          - { id: ml-w05-d4-rf03, difficulty: easy, type: mcq, prompt: "Great on the training data, bad on new data:", choices: ["overfitting", "underfitting", "a good fit", "irreducible error"], answer: 0 }
+          - { id: ml-w05-d4-rf04, difficulty: easy, type: mcq, prompt: "Bad on the training data and on new data:", choices: ["underfitting", "overfitting", "a good fit", "regularization"], answer: 0 }
+          - { id: ml-w05-d4-rf05, difficulty: easy, type: mcq, prompt: "Learning curves plot the error against…", choices: ["the training set size", "the learning rate", "the threshold", "the degree"], answer: 0 }
+          - { id: ml-w05-d4-rf06, difficulty: easy, type: truefalse, prompt: "More training data fixes an underfitting model.", answer: false }
+          - { id: ml-w05-d4-rf07, difficulty: easy, type: mcq, prompt: "Assuming a line when the truth is a curve causes…", choices: ["bias", "variance", "irreducible error", "a learning schedule"], answer: 0 }
+          - { id: ml-w05-d4-rf08, difficulty: easy, type: mcq, prompt: "Too much sensitivity to the particular training examples:", choices: ["variance", "bias", "irreducible error", "tolerance"], answer: 0 }
+          - { id: ml-w05-d4-rf09, difficulty: easy, type: mcq, prompt: "Noise in the data itself:", choices: ["irreducible error", "bias", "variance", "the bias term"], answer: 0 }
+          - { id: ml-w05-d4-rf10, difficulty: easy, type: mcq, prompt: "A big gap between the training and validation curves signals…", choices: ["overfitting", "underfitting", "a good fit", "a bug"], answer: 0 }
+      - kind: brain-teaser
+        title: "Read the curves"
+        questions:
+          - id: ml-w05-d4-bt01
+            difficulty: medium
+            type: text
+            prompt: "The real suya pattern is 40 + 30x − 4x² sticks. How many at 7 pm (x = 3)?"
+            accept: ["94"]
+            explain: "40 + 90 − 36 = 94."
+          - id: ml-w05-d4-bt02
+            difficulty: medium
+            type: text
+            prompt: "Degree 2 from three features a, b and c, with no bias column: how many features come out?"
+            accept: ["9", "nine"]
+            explain: "a, b, c, a², b², c², ab, ac, bc."
+          - { id: ml-w05-d4-bt03, difficulty: hard, type: mcq, prompt: "Degree 10 on 15 slots: under 4 on them, over 100 on the validation slots. On 80 slots: 7.5 on both. The lesson?", choices: ["more data tames a high-variance model", "degree 10 is always best", "15 slots is plenty", "the validation slots are wrong"], answer: 0 }
+          - { id: ml-w05-d4-bt04, difficulty: hard, type: mcq, prompt: "A line's learning curves meet at a high plateau. What will help?", choices: ["a more complex model or better features", "ten times more data", "a smaller learning rate", "a different test set"], answer: 0 }
+
+  # ─────────────────────────── DAY 5 ───────────────────────────
+  - day: 5
+    gate:
+      title: "Checkpoint: curves and the tradeoff"
+      covers: "Week 5 · Day 4: polynomial regression, polynomial features and their count, overfitting and underfitting, learning curves, bias, variance and irreducible error"
+      blueprint: { easy: 2, medium: 3, hard: 1 }
+      bank:
+        - { id: ml-w05-d5-g01, difficulty: easy, type: mcq, prompt: "Polynomial regression is still a linear model because…", choices: ["it's still a weighted sum of features (some are powers)", "it only draws straight lines", "it has no weights", "it uses the Normal Equation"], answer: 0 }
+        - { id: ml-w05-d5-g02, difficulty: easy, type: mcq, prompt: "From features a and b, degree 3 with no bias column gives…", choices: ["9 features", "6 features", "3 features", "27 features"], answer: 0 }
+        - { id: ml-w05-d5-g03, difficulty: easy, type: truefalse, prompt: "A degree-300 polynomial is a safe default.", answer: false }
+        - { id: ml-w05-d5-g04, difficulty: easy, type: mcq, prompt: "The straight line on Sani's suya data missed by about…", choices: ["15.8 sticks", "7.8 sticks", "0 sticks", "100 sticks"], answer: 0 }
+        - { id: ml-w05-d5-g05, difficulty: easy, type: mcq, prompt: "The fitted curve peaked at about…", choices: ["7:45 pm", "4 pm", "11 pm", "midnight"], answer: 0 }
+        - { id: ml-w05-d5-g06, difficulty: easy, type: mcq, prompt: "Underfitting means the model is…", choices: ["too simple to catch the real pattern", "too complex", "perfect", "trained on the test set"], answer: 0 }
+        - id: ml-w05-d5-g07
+          difficulty: medium
+          type: text
+          prompt: "PolynomialFeatures(degree=2, include_bias=False) on the row [2, 3]: how many numbers come out?"
+          accept: ["5", "five"]
+          explain: "2, 3, 4, 6, 9: a, b, a², ab, b²."
+        - { id: ml-w05-d5-g08, difficulty: medium, type: mcq, prompt: "The line's learning curves at 80 slots: about 15 on training, 18 on validation. Diagnosis?", choices: ["underfitting", "overfitting", "a good fit", "too much regularization"], answer: 0 }
+        - { id: ml-w05-d5-g09, difficulty: medium, type: mcq, prompt: "Degree 10 at 5 slots: 0 on training, huge on validation. Diagnosis?", choices: ["overfitting (high variance)", "underfitting (high bias)", "a good fit", "irreducible error"], answer: 0 }
+        - { id: ml-w05-d5-g10, difficulty: medium, type: mcq, prompt: "One way to improve an overfitting model (Géron p. 137):", choices: ["feed it more data until the curves meet", "make it more complex", "use the test set to train", "raise the learning rate"], answer: 0 }
+        - { id: ml-w05-d5-g11, difficulty: medium, type: mcq, prompt: "Why did degree 2 fit Sani's data best?", choices: ["the data really was made from a degree-2 curve", "degree 2 is always best", "it was trained longest", "it had the most features"], answer: 0 }
+        - { id: ml-w05-d5-g12, difficulty: medium, type: mcq, prompt: "The irreducible error on the suya data is about…", choices: ["8 sticks", "0 sticks", "15.8 sticks", "100 sticks"], answer: 0 }
+        - id: ml-w05-d5-g13
+          difficulty: medium
+          type: text
+          prompt: "What does this print?"
+          code: |
+            x = 3
+            print(40 + 30 * x - 4 * x ** 2)
+          accept: ["94"]
+        - { id: ml-w05-d5-g14, difficulty: medium, type: mcq, prompt: "Making a model more complex usually…", choices: ["lowers bias and raises variance", "raises bias and lowers variance", "lowers both", "raises both"], answer: 0 }
+        - { id: ml-w05-d5-g15, difficulty: medium, type: mcq, prompt: "To draw learning curves you…", choices: ["train on the first 1, 2, 3 … examples, measuring both errors each time", "train once and plot the weights", "change the learning rate", "plot the test set"], answer: 0 }
+        - { id: ml-w05-d5-g16, difficulty: hard, type: mcq, prompt: "10 features at degree 3, counting the bias column:", choices: ["286", "30", "13", "1,000"], answer: 0, explain: "(n + d)! / (d! n!) = 13! / (3! 10!) = 286. Beware the combinatorial explosion." }
+        - { id: ml-w05-d5-g17, difficulty: hard, type: mcq, prompt: "The 'bias' in the bias/variance tradeoff is…", choices: ["error from wrong assumptions, not the bias term θ₀", "the bias term θ₀", "the learning rate", "the noise"], answer: 0 }
+        - { id: ml-w05-d5-g18, difficulty: hard, type: mcq, prompt: "The only way to reduce irreducible error:", choices: ["clean up the data at its source", "a bigger model", "more regularization", "a smaller learning rate"], answer: 0 }
+    quizzes:
+      - kind: rapid-fire
+        title: "The leash"
+        secondsPerQuestion: 10
+        questions:
+          - { id: ml-w05-d5-rf01, difficulty: easy, type: mcq, prompt: "Constraining the weights to reduce overfitting:", choices: ["regularization", "scaling", "imputation", "early fitting"], answer: 0 }
+          - { id: ml-w05-d5-rf02, difficulty: easy, type: mcq, prompt: "Ridge penalizes…", choices: ["the squared weights", "the absolute weights", "the bias", "the errors only"], answer: 0 }
+          - { id: ml-w05-d5-rf03, difficulty: easy, type: mcq, prompt: "Lasso penalizes…", choices: ["the absolute weights", "the squared weights", "the bias", "the epochs"], answer: 0 }
+          - { id: ml-w05-d5-rf04, difficulty: easy, type: mcq, prompt: "Ridge with α = 0 is…", choices: ["plain linear regression", "Lasso", "a flat line", "logistic regression"], answer: 0 }
+          - { id: ml-w05-d5-rf05, difficulty: easy, type: truefalse, prompt: "Ridge penalizes the bias term θ₀.", answer: false }
+          - { id: ml-w05-d5-rf06, difficulty: easy, type: mcq, prompt: "Which tends to set weights exactly to zero?", choices: ["Lasso", "Ridge", "plain linear regression", "the Normal Equation"], answer: 0 }
+          - { id: ml-w05-d5-rf07, difficulty: easy, type: mcq, prompt: "Elastic Net with mix ratio r = 1 is…", choices: ["Lasso", "Ridge", "linear regression", "early stopping"], answer: 0 }
+          - { id: ml-w05-d5-rf08, difficulty: easy, type: mcq, prompt: "Stopping training where the validation error is lowest:", choices: ["early stopping", "a learning schedule", "Lasso", "tolerance"], answer: 0 }
+          - { id: ml-w05-d5-rf09, difficulty: easy, type: truefalse, prompt: "Scale the features before Ridge.", answer: true }
+          - { id: ml-w05-d5-rf10, difficulty: easy, type: mcq, prompt: "Géron's good default regularized model:", choices: ["Ridge", "Lasso", "no regularization", "Elastic Net with r = 1"], answer: 0 }
+      - kind: brain-teaser
+        title: "Weigh the weights"
+        questions:
+          - id: ml-w05-d5-bt01
+            difficulty: medium
+            type: text
+            prompt: "Weights (5, 0), α = 1. The Ridge penalty, α × ½ × (sum of squared weights)?"
+            accept: ["12.5"]
+          - id: ml-w05-d5-bt02
+            difficulty: medium
+            type: text
+            prompt: "What does this print?"
+            code: |
+              import numpy as np
+              w = np.array([3.0, -3.0])
+              print(np.sum(np.abs(w)), 0.5 * np.sum(w ** 2))
+            accept: ["6.0 9.0"]
+            explain: "Lasso's penalty (6) and Ridge's (9) for the weights (3, −3), with α = 1."
+          - { id: ml-w05-d5-bt03, difficulty: hard, type: mcq, prompt: "Plain regression gave a pure-noise column a weight of −1.96, bigger than parking's 0.92. The lesson?", choices: ["with few rows, noise can look useful by chance", "parking doesn't matter", "the noise column was real data", "Lasso caused it"], answer: 0 }
+          - { id: ml-w05-d5-bt04, difficulty: hard, type: mcq, prompt: "Validation RMSE after each epoch: 12, 9, 7.5, 7.1, 7.3, 7.9. Early stopping keeps…", choices: ["epoch 4's model", "epoch 6's model", "epoch 1's model", "a new model"], answer: 0 }
+
+  # ─────────────────────────── DAY 6 ───────────────────────────
+  - day: 6
+    gate:
+      title: "Checkpoint: regularization"
+      covers: "Week 5 · Day 5: Ridge, Lasso and Elastic Net penalties, choosing α, feature selection, early stopping"
+      blueprint: { easy: 2, medium: 3, hard: 1 }
+      bank:
+        - { id: ml-w05-d6-g01, difficulty: easy, type: mcq, prompt: "Regularization works like…", choices: ["a rubber band pulling each weight towards zero", "a second test set", "a bigger learning rate", "more features"], answer: 0 }
+        - { id: ml-w05-d6-g02, difficulty: easy, type: mcq, prompt: "A huge α in Ridge makes the model…", choices: ["flat: it underfits", "wiggly: it overfits", "perfect", "diverge"], answer: 0 }
+        - { id: ml-w05-d6-g03, difficulty: easy, type: truefalse, prompt: "Regularize while training, but judge the finished model by its plain RMSE.", answer: true }
+        - { id: ml-w05-d6-g04, difficulty: easy, type: mcq, prompt: "Lasso (α = 2) on the Yaba flats with five junk columns kept…", choices: ["size, age, bathrooms and serviced", "all eleven columns", "only the junk", "nothing"], answer: 0 }
+        - { id: ml-w05-d6-g05, difficulty: easy, type: mcq, prompt: "Geoffrey Hinton called early stopping…", choices: ["a beautiful free lunch", "a necessary evil", "cheating", "a learning schedule"], answer: 0 }
+        - { id: ml-w05-d6-g06, difficulty: easy, type: mcq, prompt: "Elastic Net mixes…", choices: ["Ridge and Lasso", "SGD and batch", "logistic and softmax", "two test sets"], answer: 0 }
+        - id: ml-w05-d6-g07
+          difficulty: medium
+          type: text
+          prompt: "Training MSE 4, weights (2, −1, 0.5), α = 0.1. The Lasso cost?"
+          accept: ["4.35"]
+          explain: "4 + 0.1 × (2 + 1 + 0.5) = 4.35."
+        - id: ml-w05-d6-g08
+          difficulty: medium
+          type: text
+          prompt: "Training MSE 4, weights (2, −1, 0.5), α = 0.1. The Ridge cost?"
+          accept: ["4.2625", "4.263", "4.26"]
+          explain: "4 + 0.1 × ½ × (4 + 1 + 0.25) = 4.2625."
+        - { id: ml-w05-d6-g09, difficulty: medium, type: mcq, prompt: "Ridge on the 15-slot curve: α = 0.01 gave about 7.7 on validation, α = 100 gave 13.2. Why worse?", choices: ["too tight a band flattened the curve (underfitting)", "α = 100 overfits more", "Ridge broke", "the data changed"], answer: 0 }
+        - { id: ml-w05-d6-g10, difficulty: medium, type: mcq, prompt: "Why did Lasso drop bedrooms from the Yaba model?", choices: ["size already tells it the same thing", "bedrooms were missing", "bedrooms were junk", "it drops every whole number"], answer: 0 }
+        - { id: ml-w05-d6-g11, difficulty: medium, type: mcq, prompt: "When is Elastic Net preferred over Lasso?", choices: ["more features than rows, or strongly linked features", "always", "never", "only for classification"], answer: 0 }
+        - { id: ml-w05-d6-g12, difficulty: medium, type: mcq, prompt: "Weights (5, 0) vs (3, 3), equally good fits:", choices: ["Ridge prefers (3, 3); Lasso prefers (5, 0)", "both prefer (5, 0)", "both prefer (3, 3)", "Ridge prefers (5, 0); Lasso (3, 3)"], answer: 0 }
+        - { id: ml-w05-d6-g13, difficulty: medium, type: mcq, prompt: "Best validation at step 1,600; by step 20,000 validation rose to 8.16 while training kept falling. Meaning?", choices: ["the model started learning the noise", "the learning rate was too low", "training broke", "more steps always help"], answer: 0 }
+        - { id: ml-w05-d6-g14, difficulty: medium, type: mcq, prompt: "Early stopping with SGD's bumpy curves:", choices: ["wait a while past the minimum, then roll back to the best model", "stop at the first rise", "never stop", "stop at a fixed epoch"], answer: 0 }
+        - { id: ml-w05-d6-g15, difficulty: medium, type: mcq, prompt: "How should you choose α?", choices: ["by validation or grid search, never the test set", "the bigger the better", "always 1", "from the test set"], answer: 0 }
+        - { id: ml-w05-d6-g16, difficulty: hard, type: mcq, prompt: "Why must features be scaled before Ridge?", choices: ["the penalty treats every weight alike, whatever its feature's units", "Ridge only accepts small numbers", "to remove outliers", "it doesn't matter"], answer: 0 }
+        - { id: ml-w05-d6-g17, difficulty: hard, type: mcq, prompt: "Lasso's penalty contours (Figure 4-19) are shaped like…", choices: ["a diamond with corners on the axes, which is why it hits zeros", "a circle", "a straight line", "a bowl"], answer: 0 }
+        - id: ml-w05-d6-g18
+          difficulty: hard
+          type: text
+          prompt: "Training MSE 4, weights (2, −1, 0.5), α = 0.1, Elastic Net with r = 0.5. The cost?"
+          accept: ["4.30625", "4.306", "4.31"]
+          explain: "4 + 0.5 × 0.1 × 3.5 + 0.5 × ½ × 0.1 × 5.25 = 4 + 0.175 + 0.13125."
+    quizzes:
+      - kind: rapid-fire
+        title: "Probabilities"
+        secondsPerQuestion: 10
+        questions:
+          - { id: ml-w05-d6-rf01, difficulty: easy, type: mcq, prompt: "σ(0) =", choices: ["0.5", "0", "1", "e"], answer: 0 }
+          - { id: ml-w05-d6-rf02, difficulty: easy, type: mcq, prompt: "The sigmoid's output is always between…", choices: ["0 and 1", "−1 and 1", "0 and 100", "any two numbers"], answer: 0 }
+          - { id: ml-w05-d6-rf03, difficulty: easy, type: mcq, prompt: "Logistic regression says 'yes' when the score t is…", choices: ["0 or more", "1 or more", "0.5 or more", "negative"], answer: 0 }
+          - { id: ml-w05-d6-rf04, difficulty: easy, type: mcq, prompt: "The log loss punishes hardest…", choices: ["confident wrong answers", "unsure answers", "correct answers", "large features"], answer: 0 }
+          - { id: ml-w05-d6-rf05, difficulty: easy, type: truefalse, prompt: "Logistic regression has a Normal Equation.", answer: false }
+          - { id: ml-w05-d6-rf06, difficulty: easy, type: mcq, prompt: "Softmax probabilities add up to…", choices: ["1", "the number of classes", "0", "100"], answer: 0 }
+          - { id: ml-w05-d6-rf07, difficulty: easy, type: mcq, prompt: "Softmax regression's cost function:", choices: ["cross entropy", "MSE", "Lasso", "accuracy"], answer: 0 }
+          - { id: ml-w05-d6-rf08, difficulty: easy, type: mcq, prompt: "In LogisticRegression, a higher C means…", choices: ["less regularization", "more regularization", "more classes", "a higher threshold"], answer: 0 }
+          - { id: ml-w05-d6-rf09, difficulty: easy, type: mcq, prompt: "Softmax suits classes that are…", choices: ["mutually exclusive", "several per case", "numbers", "unlabelled"], answer: 0 }
+          - { id: ml-w05-d6-rf10, difficulty: easy, type: mcq, prompt: "The score t in logistic regression is also called…", choices: ["the logit (log-odds)", "the loss", "the bias", "the threshold"], answer: 0 }
+      - kind: brain-teaser
+        title: "Squash and share"
+        questions:
+          - id: ml-w05-d6-bt01
+            difficulty: medium
+            type: text
+            prompt: "Scores MTN 2, Airtel 1, Glo 0. Softmax probability of MTN, in % to one decimal?"
+            accept: ["66.5", "66.5%"]
+            explain: "e² / (e² + e¹ + e⁰) = 7.39 / 11.11."
+          - id: ml-w05-d6-bt02
+            difficulty: medium
+            type: text
+            prompt: "What does this print?"
+            code: |
+              import numpy as np
+              print(round(-np.log(0.5), 3))
+            accept: ["0.693"]
+            explain: "The cost of a shrug: a 50% guess costs 0.693 whatever the truth."
+          - { id: ml-w05-d6-bt03, difficulty: hard, type: mcq, prompt: "Why did the simple logistic model beat Week 4's forest on cost?", choices: ["the course's fraud data was generated from a weighted sum, the shape logistic regression assumes", "logistic regression always beats forests", "the forest was trained on the test set", "it used more features"], answer: 0 }
+          - { id: ml-w05-d6-bt04, difficulty: hard, type: mcq, prompt: "Each photo: outdoor or indoor, and day or night. One softmax or two logistic regressions?", choices: ["two logistic regressions: the labels aren't exclusive", "one softmax", "one linear regression", "four softmax models"], answer: 0 }

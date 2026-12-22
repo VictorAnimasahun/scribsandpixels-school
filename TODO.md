@@ -39,7 +39,8 @@
 - [x] French Weeks 2–16 · Excel Weeks 2–15 (Excel figures recomputed from the datasets)
 - [x] Machine Learning course started (16 Oct 2026): overview, Week 1 (Géron pp. 9–40) with 6 sandboxes + playground and ~200 quiz questions; ML libraries in the Python sandbox
 - [x] ML Weeks 2–4 (16 Oct 2026): Lagos housing project (Weeks 2–3), classification + fraud flagger (Week 4); data files and matplotlib charts in the Python sandbox; every sandbox proven in CPython and in Chrome (Pyodide)
-- [ ] ML Weeks 5–10 (plan: `fullstack-ml/phase-5-plan.md`), a week at a time; Week 5 = Géron pp. 115–155 (how models learn: gradient descent, polynomial regression, learning curves, regularization, logistic regression)
+- [x] ML Week 5 (22 Dec 2026): how models learn (Géron pp. 115–155), 6 sandboxes (CPython + Pyodide in Chrome and WebKit) + 192 quiz questions (snippets run)
+- [ ] ML Weeks 6–10 (plan: `fullstack-ml/phase-5-plan.md`), a week at a time; Week 6 = Géron pp. 157–215 (SVMs, decision trees, ensembles, random forests, boosting)
 - [ ] French Weeks 17–52
 - [ ] Excel Weeks 16–24
 - [x] Fullstack + ML Weeks 1–14 (every Python snippet checked by running it: `node scripts/check-quiz-code.mjs`)

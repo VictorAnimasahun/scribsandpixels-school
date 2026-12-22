@@ -1,0 +1,109 @@
+# Week 5 · Day 6 project
+id: ml-w05-d6-logistic
+kind: python
+title: "Build the fraud probability machine yourself"
+description: "Write the sigmoid, the log loss and softmax by hand, train a logistic regression on last month's 4,000 payments with your own gradient descent, set its threshold in naira, then let softmax regression sort flowers and digits."
+files: [naija_transactions.csv]
+starter: |
+  import numpy as np
+  import pandas as pd
+  import matplotlib.pyplot as plt
+  from sklearn.model_selection import train_test_split
+  from sklearn.preprocessing import StandardScaler
+  from sklearn.linear_model import LogisticRegression
+  from sklearn.metrics import roc_auc_score
+  from sklearn.datasets import load_iris, load_digits
+
+  # 1. The three formulas, by hand.
+  def sigmoid(t):
+      pass   # 1 / (1 + e^(−t)):  np.exp
+
+  def one_cost(p, y):
+      # The cost of ONE prediction p (the probability of fraud) when the truth is y (1 = fraud, 0 = not).
+      pass   # −log(p) if y is 1, −log(1 − p) if y is 0
+
+  def softmax(scores):
+      pass   # e^score for each, divided by the sum of them all
+
+  # 2. Logistic regression from scratch on last month's payments.
+  df = pd.read_csv("naija_transactions.csv")
+  df["log_amount"] = np.log1p(df["amount_naira"])
+  df["night"] = (df["hour"] < 5).astype(int)
+  df["online"] = (df["merchant"] == "online").astype(int)
+  FEATURES = ["log_amount", "night", "distance_km", "new_device", "foreign", "txns_last_24h", "account_age_days", "online"]
+  X = df[FEATURES].to_numpy(float)
+  y = df["is_fraud"].to_numpy()
+  amount = df["amount_naira"].to_numpy()
+  X_train, X_test, y_train, y_test, amt_train, amt_test = train_test_split(
+      X, y, amount, test_size=0.2, random_state=42, stratify=y)
+  scaler = StandardScaler().fit(X_train)
+  A = np.c_[np.ones(len(X_train)), scaler.transform(X_train)]   # x0 = 1 for the bias
+  T = np.c_[np.ones(len(X_test)), scaler.transform(X_test)]
+  m = len(y_train)
+
+  def log_loss(theta):
+      pass   # p = sigmoid(A @ theta); the mean of −[y log p + (1 − y) log(1 − p)] over the training payments
+
+  theta = np.zeros(A.shape[1])
+  FIRST_LOSS = None   # log_loss of theta = all zeros
+  # 5,000 steps of batch gradient descent with eta = 1.0:
+  #   gradients = A.T @ (sigmoid(A @ theta) - y_train) / m
+  THETA = None
+  FINAL_LOSS = None
+
+  sk = LogisticRegression(C=1e6, max_iter=5000).fit(scaler.transform(X_train), y_train)   # scikit-learn's answer
+  MAX_DIFF = None     # the largest gap between THETA and np.r_[sk.intercept_, sk.coef_[0]]
+  TEST_AUC = None     # ROC AUC of sigmoid(T @ THETA) on the test payments
+  TOP_FEATURE = None  # the feature with the largest weight, ignoring sign (THETA[1:] lines up with FEATURES)
+
+  # 3. The threshold, chosen by money on the TRAINING payments, then tested once.
+  FALSE_ALARM = 1000
+  def naira_cost(p, truth, amounts, threshold):
+      flagged = p >= threshold
+      return amounts[(~flagged) & (truth == 1)].sum() + FALSE_ALARM * (flagged & (truth == 0)).sum()
+
+  thresholds = np.round(np.arange(0.01, 0.60, 0.01), 2)
+  BEST_THRESHOLD = None   # the cheapest threshold on the training payments
+  CAUGHT = None           # test frauds flagged at that threshold
+  FALSE_ALARMS = None     # test innocents flagged
+  TEST_COST = None        # naira_cost on the test payments
+
+  # 4. Softmax regression: many classes at once.
+  iris = load_iris()
+  softmax_reg = None   # LogisticRegression(C=10).fit(iris.data[:, (2, 3)], iris.target)   petal length, petal width
+  IRIS_PROBA = None    # softmax_reg.predict_proba([[5, 2]])[0]
+
+  digits = load_digits()
+  Xd_train, Xd_test, yd_train, yd_test = train_test_split(digits.data, digits.target, test_size=0.2, random_state=42, stratify=digits.target)
+  DIGITS_ACC = None    # test accuracy of a scaled LogisticRegression(max_iter=2000) on all ten digits
+tasks:
+  - prompt: "sigmoid(0) = 0.5 and sigmoid(2) ≈ 0.88. Saying 90% fraud costs 0.105 when it IS fraud and 2.303 when it isn't. softmax([2, 1, 0]) ≈ [0.665, 0.245, 0.090]."
+    tests: |
+      import numpy as np
+      assert sigmoid(0) is not None and abs(sigmoid(0) - 0.5) < 1e-12 and abs(sigmoid(2) - 0.880797) < 1e-6, f"sigmoid(2) = {sigmoid(2)}"
+      assert np.allclose(sigmoid(np.array([-2.0, 0.0])), [0.119203, 0.5], atol=1e-6), "sigmoid should work on arrays too"
+      assert one_cost(0.9, 1) is not None and abs(one_cost(0.9, 1) - 0.105361) < 1e-6 and abs(one_cost(0.9, 0) - 2.302585) < 1e-6, f"{one_cost(0.9, 1)}, {one_cost(0.9, 0)}"
+      assert softmax([2, 1, 0]) is not None and np.allclose(softmax([2, 1, 0]), [0.665241, 0.244728, 0.090031], atol=1e-6), f"softmax = {softmax([2, 1, 0])}"
+    hint: "sigmoid: return 1 / (1 + np.exp(-t)). one_cost: return -np.log(p) if y == 1 else -np.log(1 - p). softmax: e = np.exp(np.asarray(scores, dtype=float)); return e / e.sum()."
+  - prompt: "Your gradient descent starts at a log loss of 0.693 (a coin flip for every payment), ends near 0.070, and lands within 0.01 of scikit-learn's weights. On the test payments it ranks fraud with a ROC AUC of about 0.933; the strongest feature is the account's age (old accounts are safer)."
+    tests: |
+      import numpy as np
+      assert FIRST_LOSS is not None and abs(FIRST_LOSS - np.log(2)) < 1e-9, f"FIRST_LOSS = {FIRST_LOSS}"
+      assert FINAL_LOSS is not None and abs(FINAL_LOSS - 0.07017) < 1e-4, f"FINAL_LOSS = {FINAL_LOSS}"
+      assert THETA is not None and len(THETA) == 9, "THETA needs the bias plus 8 weights"
+      assert MAX_DIFF is not None and MAX_DIFF < 0.01, f"MAX_DIFF = {MAX_DIFF}"
+      assert TEST_AUC is not None and abs(TEST_AUC - 0.9335) < 0.001, f"TEST_AUC = {TEST_AUC}"
+      assert TOP_FEATURE == "account_age_days" and THETA[1 + FEATURES.index("account_age_days")] < 0, f"TOP_FEATURE = {TOP_FEATURE}"
+    hint: "log_loss: p = sigmoid(A @ theta); return -np.mean(y_train * np.log(p) + (1 - y_train) * np.log(1 - p)). for _ in range(5000): theta = theta - 1.0 * A.T @ (sigmoid(A @ theta) - y_train) / m. TOP_FEATURE = FEATURES[int(np.argmax(np.abs(THETA[1:])))]."
+  - prompt: "The cheapest threshold on the training payments is 0.04. On the test payments it catches 21 of 23 frauds with 84 false alarms, and costs ₦98,550 instead of ₦1,590,750 for doing nothing."
+    tests: |
+      assert BEST_THRESHOLD is not None and abs(BEST_THRESHOLD - 0.04) < 1e-9, f"BEST_THRESHOLD = {BEST_THRESHOLD}"
+      assert (CAUGHT, FALSE_ALARMS) == (21, 84), f"caught {CAUGHT}, false alarms {FALSE_ALARMS}"
+      assert TEST_COST == 98550, f"TEST_COST = {TEST_COST}"
+    hint: "p_train = sigmoid(A @ THETA); costs = [naira_cost(p_train, y_train, amt_train, t) for t in thresholds]; BEST_THRESHOLD = float(thresholds[int(np.argmin(costs))]). Then flag = sigmoid(T @ THETA) >= BEST_THRESHOLD; CAUGHT = int((flag & (y_test == 1)).sum())."
+  - prompt: "An iris with 5 cm × 2 cm petals is Iris virginica with about 94.3% probability (5.7% versicolor). Softmax regression reads the test digits with about 97.2% accuracy."
+    tests: |
+      import numpy as np
+      assert IRIS_PROBA is not None and np.allclose(IRIS_PROBA, [0.0, 0.0574, 0.9426], atol=0.001), f"IRIS_PROBA = {IRIS_PROBA}"
+      assert DIGITS_ACC is not None and abs(DIGITS_ACC - 0.9722) < 0.001, f"DIGITS_ACC = {DIGITS_ACC}"
+    hint: "dscaler = StandardScaler().fit(Xd_train); model = LogisticRegression(max_iter=2000).fit(dscaler.transform(Xd_train), yd_train); DIGITS_ACC = model.score(dscaler.transform(Xd_test), yd_test)"

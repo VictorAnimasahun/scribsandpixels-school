@@ -1,0 +1,92 @@
+# Week 5 · Day 5 practice
+id: ml-w05-d5-regularize
+kind: python
+title: "Put the model on a leash"
+description: "Work out the Ridge and Lasso penalties by hand, rescue yesterday's overfitted suya model with Ridge, let Lasso throw five junk columns out of the Yaba flats data, and stop gradient descent at its best moment."
+files: [lagos_housing.csv]
+starter: |
+  import numpy as np
+  import pandas as pd
+  import matplotlib.pyplot as plt
+  from sklearn.linear_model import LinearRegression, Ridge, Lasso
+  from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+  from sklearn.pipeline import make_pipeline
+  from sklearn.model_selection import train_test_split
+  from sklearn.metrics import root_mean_squared_error
+
+  # 1. The two penalties, by hand (w = the feature weights, never the bias).
+  def ridge_penalty(w, alpha):
+      pass   # alpha × ½ × (sum of the squared weights)
+
+  def lasso_penalty(w, alpha):
+      pass   # alpha × (sum of the weights' sizes, ignoring signs)
+
+  for w in ((5, 0), (3, 3)):
+      print(w, "ridge:", ridge_penalty(w, 1), "lasso:", lasso_penalty(w, 1))
+
+  # 2. Yesterday's suya data, and the degree-10 model that overfitted 15 slots.
+  rng = np.random.default_rng(42)
+  X = 7 * rng.random((100, 1))
+  y = 40 + 30 * X[:, 0] - 4 * X[:, 0] ** 2 + rng.normal(0, 8, 100)
+  X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
+  X15, y15 = X_train[:15], y_train[:15]
+
+  def degree10(regressor):
+      return make_pipeline(PolynomialFeatures(degree=10, include_bias=False), StandardScaler(), regressor)
+
+  PLAIN_VAL = None   # validation RMSE of degree10(LinearRegression()) trained on X15, y15
+  RIDGE_VAL = {}     # RIDGE_VAL[alpha] = validation RMSE of degree10(Ridge(alpha=alpha)), for alpha in (0.01, 1, 100)
+
+  # 3. Lasso throws out useless features.
+  df = pd.read_csv("lagos_housing.csv")
+  flats = df[(df["area"] == "Yaba") & (df["property_type"] == "flat")].dropna(subset=["size_sqm", "bathrooms"]).copy()
+  flats["serviced_yes"] = (flats["serviced"] == "yes").astype(int)
+  junk_rng = np.random.default_rng(7)
+  for k in range(1, 6):
+      flats[f"junk{k}"] = junk_rng.normal(size=len(flats))   # pure noise: no link to price at all
+  COLS = ["size_sqm", "building_age", "bedrooms", "bathrooms", "parking_spaces", "serviced_yes",
+          "junk1", "junk2", "junk3", "junk4", "junk5"]
+  Xf = StandardScaler().fit_transform(flats[COLS])
+  yf = flats["price_m"].to_numpy()
+
+  JUNK_IN_PLAIN = None   # how many junk columns get a non-zero weight from LinearRegression?
+  KEPT = None            # the columns whose weight is NOT zero after Lasso(alpha=2.0).fit(Xf, yf)
+
+  # 4. Early stopping, with batch gradient descent written by hand, on the 15 slots.
+  poly = make_pipeline(PolynomialFeatures(degree=10, include_bias=False), StandardScaler())
+  A = np.c_[np.ones(15), poly.fit_transform(X15)]
+  V = np.c_[np.ones(len(X_val)), poly.transform(X_val)]
+  theta = np.zeros(A.shape[1])
+  # Take 20,000 steps with eta = 0.08: theta = theta - 0.08 * 2 / 15 * A.T @ (A @ theta - y15)
+  # Every 100 steps, measure the train and validation RMSE, and remember the step
+  # (and a copy of theta) where the validation RMSE was lowest.
+  BEST_STEP = None
+  BEST_VAL = None
+  FINAL_TRAIN = None   # train RMSE after all 20,000 steps
+  FINAL_VAL = None     # validation RMSE after all 20,000 steps
+tasks:
+  - prompt: "With alpha = 1, the weights (5, 0) cost 12.5 under Ridge and (3, 3) cost 9: Ridge prefers the spread-out pair. Under Lasso they cost 5 and 6: Lasso prefers the one with a zero."
+    tests: |
+      assert ridge_penalty((5, 0), 1) is not None and abs(ridge_penalty((5, 0), 1) - 12.5) < 1e-9, f"ridge (5, 0) = {ridge_penalty((5, 0), 1)}"
+      assert abs(ridge_penalty((3, 3), 1) - 9) < 1e-9 and abs(ridge_penalty((3, 3), 10) - 90) < 1e-9, "ridge (3, 3) should be 9 (and 90 with alpha 10)"
+      assert lasso_penalty((5, 0), 1) is not None and abs(lasso_penalty((5, 0), 1) - 5) < 1e-9 and abs(lasso_penalty((3, -3), 1) - 6) < 1e-9, "lasso: 5 and 6 (signs don't matter)"
+    hint: "ridge: return alpha * 0.5 * np.sum(np.square(w)). lasso: return alpha * np.sum(np.abs(w))."
+  - prompt: "Plain degree 10 on 15 slots is off by over 100 sticks on the validation slots. Ridge with alpha 0.01 brings that down to about 7.7; alpha 1 gives 10.8 and alpha 100 gives 13.2 (too tight: the curve flattens)."
+    tests: |
+      import numpy as np
+      assert PLAIN_VAL is not None and PLAIN_VAL > 100, f"PLAIN_VAL = {PLAIN_VAL}"
+      assert set(RIDGE_VAL) >= {0.01, 1, 100}, f"RIDGE_VAL has {sorted(RIDGE_VAL)}"
+      assert np.allclose([RIDGE_VAL[0.01], RIDGE_VAL[1], RIDGE_VAL[100]], [7.702, 10.842, 13.162], atol=0.01), f"RIDGE_VAL = {RIDGE_VAL}"
+    hint: "model = degree10(Ridge(alpha=alpha)).fit(X15, y15); RIDGE_VAL[alpha] = root_mean_squared_error(y_val, model.predict(X_val))"
+  - prompt: "LinearRegression gives all 5 junk columns a weight. Lasso with alpha 2 sets them all to zero, and keeps only size, age, bathrooms and serviced."
+    tests: |
+      assert JUNK_IN_PLAIN == 5, f"JUNK_IN_PLAIN = {JUNK_IN_PLAIN}"
+      assert KEPT is not None and list(KEPT) == ["size_sqm", "building_age", "bathrooms", "serviced_yes"], f"KEPT = {KEPT}"
+    hint: "plain = LinearRegression().fit(Xf, yf); JUNK_IN_PLAIN = sum(1 for c, w in zip(COLS, plain.coef_) if c.startswith('junk') and w != 0). lasso = Lasso(alpha=2.0).fit(Xf, yf); KEPT = [c for c, w in zip(COLS, lasso.coef_) if w != 0]"
+  - prompt: "The validation error is lowest (about 7.46) at step 1,600. By step 20,000 the training error has kept falling to about 5.79 while the validation error has climbed back to about 8.16: stop at 1,600."
+    tests: |
+      assert BEST_STEP == 1600, f"BEST_STEP = {BEST_STEP}"
+      assert BEST_VAL is not None and abs(BEST_VAL - 7.462) < 0.005, f"BEST_VAL = {BEST_VAL}"
+      assert FINAL_TRAIN is not None and abs(FINAL_TRAIN - 5.790) < 0.005, f"FINAL_TRAIN = {FINAL_TRAIN}"
+      assert FINAL_VAL is not None and abs(FINAL_VAL - 8.156) < 0.005, f"FINAL_VAL = {FINAL_VAL}"
+    hint: "best_val = float('inf'); for step in range(1, 20001): take the step; if step % 100 == 0: val = np.sqrt(np.mean((V @ theta - y_val) ** 2)); if val < best_val: best_val, BEST_STEP, best_theta = val, step, theta.copy(). After the loop: BEST_VAL = best_val, and FINAL_TRAIN / FINAL_VAL from the last theta."

@@ -16,6 +16,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'pycheck-'))
 // solutions run on the same library versions as the browser's Pyodide.
 const PYTHON = process.env.PYTHON ?? (existsSync(join(root, '.venv-ml/bin/python')) ? join(root, '.venv-ml/bin/python') : 'python3')
 let failures = 0
+// Optional filter: `npm run check:python ml-w05` checks only the sandboxes whose id starts with it.
+const only = process.argv[2]
 
 // Every course's data files by name (a sandbox lists the ones it needs in `files:`).
 const dataFiles = {}
@@ -39,6 +41,7 @@ for (const course of readdirSync(join(root, 'src/content/courses'))) {
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.yaml'))) {
     const sandbox = parse(readFileSync(join(dir, file), 'utf8'))
     if (sandbox.kind !== 'python' || !sandbox.tasks?.length) continue
+    if (only && !sandbox.id.startsWith(only)) continue
     const solutionFile = join(root, 'scripts/python-solutions', `${sandbox.id}.py`)
     if (!existsSync(solutionFile)) {
       console.log(`✗ ${sandbox.id}: no reference solution`)
