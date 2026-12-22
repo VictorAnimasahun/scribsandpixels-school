@@ -464,9 +464,9 @@
         "resources": [
           {
             "kind": "book",
-            "title": "Hands-On Machine Learning with Scikit-Learn, Keras & TensorFlow — Aurélien Géron (3rd Ed.)",
+            "title": "Hands-On Machine Learning with Scikit-Learn, Keras & TensorFlow — Aurélien Géron",
             "url": "https://www.oreilly.com/library/view/hands-on-machine-learning/9781098125967/",
-            "note": "THE book. Start Chapter 1 in Week 35."
+            "note": "THE book. Taught day by day in the Machine Learning course (this school), which follows the 2nd edition, Chapters 1–9."
           },
           {
             "kind": "video",
@@ -501,7 +501,15 @@
             "url": "https://github.com/ageron/handson-ml3"
           }
         ],
-        "notes": [],
+        "notes": [
+          {
+            "heading": "Taught as its own course",
+            "items": [
+              "Machine Learning: Zero to Model (10 weeks, in this school) teaches this phase day by day, and can be started at any time.",
+              "These weeks follow it: Week 35 = ML Week 1, …, Week 44 = ML Week 10."
+            ]
+          }
+        ],
         "readingPlan": [
           {
             "week": 35,

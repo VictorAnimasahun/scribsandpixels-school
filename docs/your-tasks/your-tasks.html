@@ -44,7 +44,7 @@
 <body>
 
 <section class="cover">
-  <p class="mono muted">scribs&amp;pixels school · v1 · 2 October 2026</p>
+  <p class="mono muted">scribs&amp;pixels school · v1 · 2 November 2026</p>
   <h1>Victor's Task Program</h1>
   <p class="sub">Everything you, not Claude, have to do, written like code: explicit inputs, numbered steps, IF/ELSE branches, expected output and what to do on error. Work through it slowly, one procedure at a time.</p>
   <table class="toc">
@@ -57,14 +57,14 @@
     <tr><td class="mono">06</td><td>connect_subdomain()</td><td><span class="tag hold">✓ DONE 9 Oct</span></td></tr>
     <tr><td class="mono">07</td><td>create_supabase_project()</td><td><span class="tag hold">✓ DONE 12 Oct</span></td></tr>
     <tr><td class="mono">08</td><td>set_up_resend()</td><td><span class="tag hold">✓ DONE 15 Oct</span></td></tr>
-    <tr><td class="mono">09</td><td>deploy_email_nudges()</td><td><span class="tag hold">ON HOLD</span></td></tr>
+    <tr><td class="mono">09</td><td>deploy_email_nudges()</td><td><span class="tag now">NEXT</span></td></tr>
     <tr><td class="mono">10</td><td>switch_on_accounts()</td><td><span class="tag hold">✓ DONE 16 Oct</span></td></tr>
     <tr><td class="mono">11</td><td>install_the_app()</td><td><span class="tag now">WHEN READY</span></td></tr>
     <tr><td class="mono">12</td><td>deploy_only_after_tests()</td><td><span class="tag now">NEXT</span></td></tr>
     <tr><td class="mono">13</td><td>Understand what you did (05–11 explained)</td><td><span class="tag now">READ</span></td></tr>
     <tr><td class="mono">14</td><td>Appendix: words, tools and message templates</td><td></td></tr>
   </table>
-  <div class="box warn" style="margin-top:16pt"><b>Where things stand (15 Oct).</b> Hosting, the subdomain, Supabase and Resend are done. Accounts are built into the app; <b>10 switches them on</b>. 09 (the nudge emails) comes after 10, once your own account has some progress in it.</div>
+  <div class="box warn" style="margin-top:16pt"><b>Where things stand (2 Nov).</b> Hosting, the subdomain, Supabase, Resend and accounts are set up. The next launch action is <b>09: deploy and schedule the daily/Sunday email sender</b>. The one-hour reminder and per-tracker reminders are separate features and are not included in this first launch.</div>
 </section>
 
 <!-- ─────────────────────────── 00 ─────────────────────────── -->
@@ -364,34 +364,43 @@ open -e .env.local</pre>
 
 <!-- ─────────────────────────── 09 ─────────────────────────── -->
 <section class="page">
-  <h2>09 · deploy_email_nudges() <span class="tag hold">ON HOLD</span></h2>
+  <h2>09 · deploy_email_nudges() <span class="tag now">NEXT</span></h2>
   <div class="proc">
-    <span class="sig">PROCEDURE deploy_email_nudges() → hourly emails running</span>
+    <span class="sig">PROCEDURE deploy_email_nudges() → daily and Sunday emails running</span>
     <table class="kv">
-      <tr><td>WHY</td><td>Switches on the daily nudge (Mon–Sat, at each learner's chosen hour, only if they haven't studied) and the Sunday review digest.</td></tr>
-      <tr><td>INPUTS</td><td>07 and 08 done. Your project ref, Resend API key, From address, and the site address (APP_URL: <code>https://school.scribsandpixels.com</code>).</td></tr>
-      <tr><td>TIME</td><td>20 minutes</td></tr>
+      <tr><td>WHY</td><td>Starts the existing daily nudge (Mon–Sat, at a learner's chosen local hour, only if they have not studied) and the Sunday review digest.</td></tr>
+      <tr><td>INPUTS</td><td>Supabase project <code>ookbfjjsnzgbrcgltkot</code> (already linked from this folder), your Resend API key from the password manager, the From address already verified in Resend, and access to the Supabase Dashboard.</td></tr>
+      <tr><td>TIME</td><td>About 30 minutes, plus one hourly check for the first real email</td></tr>
     </table>
     <ol class="steps">
-      <li>Make a cron password in the Terminal and save the output in your password manager as <span class="kw">SECRET</span> "CRON_SECRET":
+      <li><b>Check who could receive email.</b> In Supabase → <b>SQL Editor</b> → <b>New query</b>, run:
+<pre>select email, email_nudges, timezone, nudge_hour from public.profiles order by email;</pre>
+          The sender selects every profile with <code>email_nudges = true</code>. Turn nudges off in Account settings for any test account or person who should not receive a live email. Keep only your own account enabled for the first live test. Do not schedule the sender until this list is correct.</li>
+      <li><b>Make the cron password.</b> In Terminal, run:
 <pre>openssl rand -hex 32</pre></li>
-      <li>Set the four secrets. Paste this as <b>one</b> command after filling in the four placeholders; keep the quotes:
-<pre>cd ~/Desktop/scribsandpixels-school
-npx supabase secrets set RESEND_API_KEY="&lt;re_...&gt;" EMAIL_FROM="Scribs &amp; Pixels &lt;school@scribsandpixels.com&gt;" APP_URL="https://school.scribsandpixels.com" CRON_SECRET="&lt;from step 1&gt;"</pre></li>
-      <li>Upload the email function:
+      <li><b>Set the four function secrets.</b> In the Supabase Dashboard for project <code>ookbfjjsnzgbrcgltkot</code>, open <b>Edge Functions → Secrets</b> and add each name/value below. Copy secret values from your password manager; do not put them in the repo or chat:
+        <ul>
+          <li><code>RESEND_API_KEY</code> = the saved Resend API key</li>
+          <li><code>EMAIL_FROM</code> = the exact sender address verified in Resend (for example, <code>Scribs &amp; Pixels &lt;school@scribsandpixels.com&gt;</code> only if that is the verified sender)</li>
+          <li><code>APP_URL</code> = <code>https://school.scribsandpixels.com</code>, the destination of the email button</li>
+          <li><code>CRON_SECRET</code> = the secret just generated and saved</li>
+        </ul>
+        These are the function's server-side settings. Supabase also supplies its own URL and service-role key; do not add or expose those yourself.</li>
+      <li><b>Deploy the existing sender.</b> From the same project folder, run:
 <pre>npx supabase functions deploy send-nudges --no-verify-jwt</pre></li>
-      <li>Do a safe dry run, which shows what <i>would</i> be sent without sending anything (replace both placeholders):
-<pre>curl -s -X POST "https://&lt;PROJECT_REF&gt;.supabase.co/functions/v1/send-nudges?dry-run" -H "Authorization: Bearer &lt;CRON_SECRET&gt;"</pre>
-          <span class="kw">IF</span> it prints JSON (even an empty list) → continue. <span class="kw">ELSE IF</span> it says <code>Unauthorized</code> → the CRON_SECRET doesn't match step 2; redo step 2.</li>
-      <li>In the project folder, open <code>supabase/setup/schedule-nudges.sql</code> in TextEdit. <b>Don't save changes to it</b>; you'll paste a filled-in copy instead.</li>
-      <li>Copy its whole content. In Supabase → <b>SQL Editor</b> → <b>New query</b> → paste.</li>
-      <li>In the pasted text only, replace <code>&lt;project-ref&gt;</code> with your project ref and <code>&lt;CRON_SECRET&gt;</code> with your cron secret.</li>
-      <li>Click <b>Run</b>.</li>
-      <li>Check it's scheduled: new query → <code>select jobname, schedule from cron.job;</code> → <b>Run</b>. You should see <code>send-nudges</code> with <code>0 * * * *</code>.</li>
-      <li>Send Claude: <code>Nudges deployed and scheduled. Dry run returned &lt;paste the output&gt;.</code></li>
+      <li><b>Run a dry run at your own nudge hour.</b> Check Account settings for your time zone, nudge hour and that email nudges are enabled. Wait until that hour locally; the function only considers profiles whose local hour matches now. Replace the placeholder with the saved secret and run:
+<pre>curl -i -X POST "https://ookbfjjsnzgbrcgltkot.supabase.co/functions/v1/send-nudges?dry-run" -H "Authorization: Bearer &lt;CRON_SECRET&gt;"</pre>
+          A <code>200</code> response containing <code>would send: ...</code> proves the function selected an email without sending it. An empty result can mean no enabled profile is at its chosen hour; it does <b>not</b> prove selection. <code>401 Unauthorized</code> means the request secret does not match the deployed secret. Do not proceed until the output is understood.</li>
+      <li><b>Schedule the hourly caller once.</b> Open <code>supabase/setup/schedule-nudges.sql</code> in the project folder. Copy its contents into Supabase → <b>SQL Editor</b> → <b>New query</b>. In the pasted copy only, replace <code>&lt;project-ref&gt;</code> with <code>ookbfjjsnzgbrcgltkot</code> and <code>&lt;CRON_SECRET&gt;</code> with the saved secret. Do not save the filled-in copy in the project or GitHub. Click <b>Run</b> once; it stores the URL and shared password in Supabase Vault and asks pg_cron to call the function every hour.</li>
+      <li><b>Verify the schedule.</b> In a new SQL query, run:
+<pre>select jobname, schedule from cron.job where jobname = 'send-nudges';</pre>
+          Expect one row with schedule <code>0 * * * *</code> ("at minute zero of each hour"). If the script says a Vault secret or job already exists, stop and send the exact error; do not keep rerunning it.</li>
+      <li><b>Watch the first real run.</b> At the next matching hourly run, check Supabase → <b>Edge Functions → send-nudges → Logs</b>. Confirm success, then check your inbox (including Spam) and the <code>email_events</code> table for today's row. Confirm the recipient, subject and link. If no email arrives, turn off the schedule or disable the test account's nudges while investigating; do not repeatedly invoke the live sender.</li>
+      <li>Send Claude the function log result and whether the email arrived. <b>Never send a key, cron secret, sign-in code, or full secret-setting command.</b></li>
     </ol>
-    <div class="box ok"><b>EXPECTED OUTPUT:</b> The cron job is listed and the dry run returns JSON. Real emails start once learners have accounts.</div>
-    <div class="box stop"><b>ON ERROR:</b> If the SQL editor says <code>secret already exists</code>, you ran the script twice. Send Claude the message; don't try to delete vault secrets yourself.</div>
+    <div class="box ok"><b>EXPECTED OUTPUT:</b> At your configured hour, the dry run explicitly says <code>would send</code>; one cron row exists; the first real run sends one email to the intended test account; and one <code>email_events</code> row records it. A unique database key prevents the same email kind being sent twice to one learner on one day.</div>
+    <div class="box warn"><b>IMPORTANT SCOPE:</b> This sender uses the Resend HTTP API. Resend was already verified and is configured for Supabase Auth in this project. Changing Supabase Auth to Google SMTP would change sign-in mail only; it would <b>not</b> change this function. The one-hour reminder and per-tracker reminders are not implemented and will not start with this schedule.</div>
+    <div class="box stop"><b>ON ERROR:</b> Stop on any non-200 response, unexpected recipient, provider error or SQL error. Save the error with secrets removed and send it to Claude. If a Vault secret or job already exists, do not rerun or delete it yourself.</div>
   </div>
 </section>
 
@@ -568,7 +577,7 @@ npx supabase db push</pre>
   <h3>6. Vercel environment variables, and why "Config", not "Secret"</h3>
   <p>Names that start with <code>VITE_</code> are copied <i>into the website's code</i> during the build, so every visitor's browser receives them. That's fine for the URL and the publishable key (both public by design), and it's why marking them Secret would protect nothing. It's also why you clicked <b>Redeploy</b>: the values are baked in when the site is built, not read while it runs.</p>
 
-  <h3>7. Resend and the email records</h3>
+  <h3>7. Email delivery: Resend now, Google SMTP is a separate change</h3>
   <p><b>What it is.</b> Sending email that actually reaches inboxes needs servers with a good reputation and proof that they're allowed to send for your domain. Resend runs the servers; your DNS records are the proof. Gmail checks them on every email.</p>
   <table class="kv">
     <tr><td><b>DKIM</b> · TXT <code>resend._domainkey</code> = <code>p=MIGf…</code></td><td>A <i>public key</i>. Resend signs every email with the matching private key; Gmail looks up this record to check the signature. Like a wax seal: the record is the public picture of your seal. It proves the email was sent with your key and wasn't changed on the way.</td></tr>
@@ -577,7 +586,18 @@ npx supabase db push</pre>
     <tr><td><b>DMARC</b> · TXT <code>_dmarc</code> = <code>v=DMARC1; p=none;</code></td><td>Your published policy for mail that fails the checks above. <code>v=DMARC1</code> is the format version. <code>p=none</code> means "deliver it anyway; I'm only declaring a policy". Later it can become <code>p=quarantine</code> (spam folder) or <code>p=reject</code>. Since 2024, Gmail and Yahoo expect bulk senders to have one; without it, nudges drift to spam.</td></tr>
     <tr><td>Spaceship's MX + <code>v=spf1 include:spf.efwd.spaceship.net</code></td><td>The <i>receiving</i> side: mail sent <i>to</i> your domain is forwarded by Spaceship. Sending and receiving are separate, which is why you left these alone.</td></tr>
     <tr><td>API key: Sending access, one domain</td><td><i>Least privilege</i>: the key can send, only from scribsandpixels.com, and can't read or delete anything. If it ever leaked, the damage is limited and you'd roll (replace) it.</td></tr>
-    <tr><td>Supabase SMTP settings</td><td>SMTP is the language mail servers speak. Host <code>smtp.resend.com</code>; port <code>465</code> = encrypted from the first byte; username <code>resend</code> (always that word); password = the API key; sender <code>school@scribsandpixels.com</code>. Supabase now hands its login emails to Resend. Its own mailer is only for testing: it reaches your team members only, a few per hour.</td></tr>
+    <tr><td>Supabase SMTP settings</td><td>SMTP is the language mail servers speak. The project already uses Resend SMTP for Supabase Auth (sign-in codes and links). This setting is only for Supabase Auth; the scheduled nudge function makes its own Resend HTTPS API call and does not inherit the Auth SMTP setting.</td></tr>
+    <tr><td>Google SMTP is not a switch for nudges</td><td>Changing Auth to Google SMTP would affect sign-in messages only. The nudge function would still call Resend until its sending code is deliberately changed. A regular Gmail mailbox and a Google Workspace mailbox have different sender identities, setup and sending limits; do not replace the sender or add DNS records until the exact mailbox is known. Supabase Edge Functions also restrict outbound SMTP on ports 25 and 587, so Google SMTP cannot be assumed to work from this function. First launch the already-configured Resend path; assess a Google migration separately with a connection test and an explicit fallback plan.</td></tr>
+    <tr><td>Nudge function secrets</td><td><code>RESEND_API_KEY</code> authorizes the function to submit mail to Resend; <code>EMAIL_FROM</code> is the verified sender; <code>APP_URL</code> is the button destination; <code>CRON_SECRET</code> is the password used by the scheduled database caller. The secret key and cron password stay on the server, never in the browser or repo.</td></tr>
+  </table>
+  <p><b>What procedure 09's commands do.</b> These are the moving parts that make the sender run safely; a missing or mismatched part stops delivery or risks sending to the wrong people.</p>
+  <table class="kv">
+    <tr><td><code>openssl rand -hex 32</code></td><td><code>openssl</code> is a standard tool for security-related operations; <code>rand</code> asks it for unpredictable bytes; <code>32</code> means 32 random bytes; <code>-hex</code> prints them as readable hexadecimal characters. The result is a hard-to-guess 64-character password. The scheduled job and function must share it; if it is weak, reused or mismatched, an outsider might trigger the function or the scheduled call will fail.</td></tr>
+    <tr><td>The four Edge Function secrets</td><td>Think of these as sealed settings kept beside the server-side function. <code>RESEND_API_KEY</code> proves the sender may use Resend; <code>EMAIL_FROM</code> selects an authenticated sender; <code>APP_URL</code> gives learners the right school link; <code>CRON_SECRET</code> authenticates the timer. If a value is absent or wrong, delivery or the link fails. They must not be put into website code, GitHub or chat.</td></tr>
+    <tr><td><code>npx supabase functions deploy send-nudges --no-verify-jwt</code></td><td><code>npx</code> runs the Supabase command-line tool from the project; <code>functions deploy send-nudges</code> uploads this named server program; <code>--no-verify-jwt</code> disables Supabase's normal user-login-token check because this scheduled server call uses the separate <code>CRON_SECRET</code> check inside the function. Without deployment, the live project keeps no current sender code; without the function's own secret check, callers would not need the scheduled-job password.</td></tr>
+    <tr><td><code>curl -i -X POST ...?dry-run</code></td><td><code>curl</code> makes the web request; <code>-i</code> shows the HTTP status; <code>-X POST</code> uses the function's request method; the URL names the live function and <code>dry-run</code> asks it to report what it would send without sending; the Authorization header carries the shared cron password. A <code>200</code> plus <code>would send</code> tests selection and authorization. It is not a delivery test.</td></tr>
+    <tr><td><code>0 * * * *</code> and <code>schedule-nudges.sql</code></td><td>The five cron fields mean minute, hour, day of month, month and day of week. Here <code>0 * * * *</code> means minute zero of every hour. The SQL stores the project URL and secret in Supabase Vault, then uses pg_cron (the timer) and pg_net (the web-request sender) to call the function. Without this job nothing runs automatically; running it twice can create a duplicate timer or conflict with the already-saved secrets.</td></tr>
+    <tr><td><code>email_events</code></td><td>This table is the sender's receipt book. Before sending, the function claims one row per learner, email type and date. The unique rule stops overlapping hourly calls from sending duplicate daily nudges or weekly reviews.</td></tr>
   </table>
 
   <h3>8. How signing in works (code, link, PKCE)</h3>

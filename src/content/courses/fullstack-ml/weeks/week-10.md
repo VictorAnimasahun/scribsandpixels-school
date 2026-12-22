@@ -50,8 +50,30 @@ async function countdown() {
 ```
 An `async` function **always returns a Promise**. `await` only works inside an `async` function (or at the top of a module).
 
+**One thread can still have a race.** After an `await`, another task may change shared data before this function continues. Imagine two recordings whose stop events arrive later:
+```js
+const chunks = []
+const saved = {}
+
+async function saveRecording(name) {
+  await Promise.resolve()                 // pretend the stop event arrives later
+  saved[name] = chunks.join("")
+}
+
+async function broken() {
+  chunks.push("first clip")
+  const first = saveRecording("first")
+  chunks.length = 0                       // the next recording reuses the same list
+  chunks.push("second clip")
+  await saveRecording("second")
+  await first
+  console.log(saved)                       // both entries contain "second clip"
+}
+```
+Give each recording its own list, or take a snapshot **before** the `await`. The browser runs one piece of JavaScript at a time, but the order in which asynchronous work resumes can still make shared state unsafe.
+
 ### Practice (45 min)
-In the console: log three messages with different timeouts and predict the order. Then write `countdown()` with `await wait(…)`.
+In the console: log three messages with different timeouts and predict the order. Then write `countdown()` with `await wait(…)`. Predict what `broken()` saves, then fix it so each recording keeps its own data.
 
 ### Mini-Task (30 min)
 ::sandbox web-w10-d1-async

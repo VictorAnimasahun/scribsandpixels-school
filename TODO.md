@@ -29,7 +29,7 @@
 - [ ] claude.ai design pass for Nudge's screens (built from the school's tokens for now)
 - [x] Sync (28 Oct 2026): trackers and entries, same three-way merge as course progress (`nudge/nudgeSyncModel.ts`), its own base `snp-nudge-sync-v1`; sign-out clears Nudge. check:accounts: phone→laptop, a tracker made on one device, un-logging everywhere. Without the Nudge tables (migration not pushed) Nudge stays local, course sync carries on and sign-out keeps the unsaved trackers: `NO_NUDGE=1 npm run check:accounts` (both runs in CI)
 - [x] ~~Its own install~~ Dropped (28 Oct 2026, Victor): Nudge stays inside the school, no separate web install or APK. It was built (f4e6901, ba50627) and reverted; `check:offline` now proves #/nudge keeps the school's install
-- [ ] Reminders per tracker through `send-nudges` (needs the function deployed: setup item 3)
+- [ ] Implement per-tracker reminder sending (tracker reminder hours are stored/synced; `send-nudges` does not send these yet)
 - [x] Victor pushed `20261016090000_no_profile_delete.sql` and `20261027090000_nudge.sql` (28 Oct 2026, after `npx supabase login`: the CLI's token had expired); confirmed on the live API (tables and `share_life_with_admin` answer 200)
 - [ ] Slice 2: day planner + assistant chat (Anthropic key as a Supabase secret), personalization bandit, Get Ready, voice
 
@@ -87,9 +87,9 @@
 - [x] Fixed 9 Oct: pressing ✓ Check on a React sandbox before its first preview finished building could hang forever (WebKit resolved the two builds out of order and the plain preview replaced the checking one). Only the newest Run/Check now updates the preview
 - [ ] Watch: `xl-w11-rules` timed out on a grid-cell click in 2 of 12 WebKit e2e runs on 9 Oct (all just after a deploy; 0 of the next 6, and it passes in full runs on every host). If it shows up again, print the full Playwright error (it names what blocks the click)
 - [x] "Need a nudge?" sheet: 10-minute version (`#/c/<slug>/w/<n>/d/<n>/short`) and the note work
-- [ ] "Remind me in an hour" email (shown disabled until accounts + Resend are live)
+- [ ] Implement the "Remind me in an hour" one-off email (accounts and Resend are live; the feature is not implemented)
 - [ ] Daily log form + "Still confusing you" on Today (designed; needs saved logs)
 - [x] Real accounts and saved progress (live 16 Oct 2026)
 - [ ] Move quiz answers server-side so learners can't read them in the page code
 - [x] 🧪 Tester tools hidden from signed-in students (16 Oct 2026); still shown to admins and to visitors without an account. Remove entirely before a public launch
-- [ ] Email nudges (Resend), already drafted in `supabase/`, not active
+- [ ] Deploy and schedule daily/Sunday email nudges (Resend is configured; follow procedure 09 in `docs/your-tasks/your-tasks.html`: check recipients, set secrets, deploy, dry-run at the configured hour, schedule cron once, verify the first send)
