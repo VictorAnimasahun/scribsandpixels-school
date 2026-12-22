@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { GateRecord } from './store.ts'
+import type { GateRecord, LogNote } from './store.ts'
 import { blockRow, diff, EMPTY, fromRows, isEmpty, merge, mergeRecord, sameSynced, type Synced } from './syncModel.ts'
 
 const s = (over: Partial<Synced>): Synced => ({ ...EMPTY, ...over })
@@ -148,6 +148,45 @@ describe('diff', () => {
   })
 })
 
+describe('logs', () => {
+  const note = (learned: string, updatedAt: number, over: Partial<LogNote> = {}): LogNote =>
+    ({ learned, confused: '', review: '', resolvedAt: null, updatedAt, ...over })
+
+  it("a log written on another device arrives; this device's own new log is kept", () => {
+    const m = merge(EMPTY, s({ logs: { 'a:1:1': note('here', 10) } }), s({ logs: { 'a:1:2': note('there', 20) } }))
+    expect(Object.keys(m.logs).sort()).toEqual(['a:1:1', 'a:1:2'])
+  })
+
+  it('the side that changed a log wins, whatever the save times say', () => {
+    // The server stamps its own updated_at, so the base can differ from the server in time alone.
+    const base = s({ logs: { 'a:1:1': note('first', 100) } })
+    const remote = s({ logs: { 'a:1:1': note('first', 999) } })
+    const local = s({ logs: { 'a:1:1': note('edited here', 50) } })
+    expect(merge(base, local, remote).logs['a:1:1'].learned).toBe('edited here')
+    expect(merge(base, base, s({ logs: { 'a:1:1': note('edited there', 50) } })).logs['a:1:1'].learned).toBe('edited there')
+  })
+
+  it('both devices edited the same day: the later edit wins', () => {
+    const base = s({ logs: { 'a:1:1': note('first', 100) } })
+    expect(merge(base, s({ logs: { 'a:1:1': note('phone', 300) } }), s({ logs: { 'a:1:1': note('laptop', 200) } })).logs['a:1:1'].learned).toBe('phone')
+    expect(merge(base, s({ logs: { 'a:1:1': note('phone', 150) } }), s({ logs: { 'a:1:1': note('laptop', 200) } })).logs['a:1:1'].learned).toBe('laptop')
+  })
+
+  it('marking a confusion clear is a change that syncs', () => {
+    const before = s({ logs: { 'a:2:3': note('x', 100, { confused: 'slices' }) } })
+    const after = s({ logs: { 'a:2:3': note('x', 200, { confused: 'slices', resolvedAt: Date.UTC(2026, 11, 22) }) } })
+    expect(diff(before, after, noDays).logsUpsert).toEqual([{
+      course_slug: 'a', week: 2, day: 3, learned: 'x', confused: 'slices', review_tomorrow: '', confusion_resolved_at: '2026-12-22T00:00:00.000Z',
+    }])
+    // Only the save time differs: nothing to write.
+    expect(diff(before, s({ logs: { 'a:2:3': note('x', 555, { confused: 'slices' }) } }), noDays)).toSatisfy(isEmpty)
+  })
+
+  it('never writes a log under a key the server would refuse', () => {
+    expect(diff(EMPTY, s({ logs: { 'Bad Slug:1:1': note('x', 1), 'a:1:8': note('y', 1) } }), noDays).logsUpsert).toEqual([])
+  })
+})
+
 describe('rows', () => {
   it('round-trips the server rows into the app state', () => {
     const remote = fromRows({
@@ -160,17 +199,22 @@ describe('rows', () => {
         { kind: 'gate', key: 'french:3:2', attempt: 1, finished_at: new Date(2000).toISOString(), passed: false, score: 0.4 },
       ],
       appState: { activeCourse: 'french', bestScores: { q: 0.9, bad: 7 } },
+      logs: [
+        { course_slug: 'french', week: 3, day: 2, learned: 'le passé composé', confused: 'avoir or être?', review_tomorrow: 'être verbs', confusion_resolved_at: null, updated_at: new Date(4000).toISOString() },
+        { course_slug: 'french', week: 3, day: 9, learned: 'x', confused: '', review_tomorrow: '', confusion_resolved_at: null, updated_at: new Date(4000).toISOString() },
+      ],
     })
     expect(remote.checked).toEqual(ticks('french:3:2:review'))
     expect(remote.gates['french:3:2'].attempts.map((a) => a.score)).toEqual([0.4, 0.9])
     expect(remote.bestScores).toEqual({ q: 0.9 })
     expect(remote.activeCourse).toBe('french')
+    expect(remote.logs).toEqual({ 'french:3:2': { learned: 'le passé composé', confused: 'avoir or être?', review: 'être verbs', resolvedAt: null, updatedAt: 4000 } })
     expect(diff(remote, remote, noDays)).toSatisfy(isEmpty)
   })
 
   it('ignores a malformed app_state', () => {
     for (const appState of [null, 'x', [1], { activeCourse: 5, bestScores: 'no' }]) {
-      const r = fromRows({ blocks: [], studyDays: [], enrollments: [], checkpoints: [], attempts: [], appState })
+      const r = fromRows({ blocks: [], studyDays: [], enrollments: [], checkpoints: [], attempts: [], appState, logs: [] })
       expect(r.activeCourse).toBeNull()
       expect(r.bestScores).toEqual({})
     }

@@ -7,6 +7,7 @@ import { useStore } from './store.ts'
 import { activeCourseOf, blockKey, coursePace, formatHours, ledger, partOfDay, phasesOf, shortTitle, studyDaysDone, todayPosition, totalWeeks } from './today.ts'
 import { setBlockDone, todayDate } from './actions.ts'
 import { Icon, LedgerStrip, MarginTick } from './ui.tsx'
+import { StillConfusing } from './LogForm.tsx'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -24,7 +25,7 @@ function CourseSwitcher({ course }: { course: CatalogCourse }) {
 }
 
 function Session({ course, week, day }: { course: CatalogCourse; week: Week; day: Day }) {
-  const { checked } = useStore()
+  const { checked, logs } = useStore()
   const isDone = (key: string) => !!checked[blockKey(course.slug, week.number, day.number, key)]
   const done = day.blocks.filter((b) => isDone(b.key)).length
   const current = day.blocks.find((b) => !isDone(b.key))
@@ -40,7 +41,11 @@ function Session({ course, week, day }: { course: CatalogCourse; week: Week; day
         const here = b === current
         return (
           <div key={b.key} className={`ruled-row ${on ? 'done' : ''} ${here ? 'here' : ''}`}>
-            <span className="margin"><MarginTick done={on} current={here} label={b.title} onToggle={() => setBlockDone(course.slug, week.number, day.number, b.key, !on)} /></span>
+            <span className="margin"><MarginTick done={on} current={here} label={b.title} onToggle={() => {
+              // The Log block is finished by writing the log, on the day's page.
+              if (b.kind === 'log' && !on && !logs[`${course.slug}:${week.number}:${day.number}`]) window.location.hash = href.day(course.slug, week.number, day.number)
+              else setBlockDone(course.slug, week.number, day.number, b.key, !on)
+            }} /></span>
             <span className="row-text">
               <span className="row-title">{b.title}</span>
               {here && <span className="row-note">You're here</span>}
@@ -229,6 +234,7 @@ export function TodayPage() {
         <aside className="today-side">
           <StreakCard value={value} dates={dates} today={today} />
           <YearCard course={course} />
+          <StillConfusing course={course} />
         </aside>
       </div>
 

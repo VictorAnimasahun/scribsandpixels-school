@@ -12,6 +12,7 @@ import { dayKey, update, useStore } from './store.ts'
 import { blockKey, coursePace, doneBlocks, formatHours, isDayDone, ledger, phasesOf, shortTitle, studyDaysDone, todayPosition, totalWeeks } from './today.ts'
 import { resourceIcon, setBlockDone, todayDate } from './actions.ts'
 import { Icon, Markdown, MarginTick } from './ui.tsx'
+import { LogForm } from './LogForm.tsx'
 import { formatLeft, useNow } from './useNow.ts'
 import { useQuizWeek } from './useQuizWeek.ts'
 
@@ -304,21 +305,34 @@ const shortBlocks = (blocks: Block[]) => {
 }
 
 function BlockSheet({ course, week, day, block, current }: { course: CatalogCourse; week: number; day: number; block: Block; current: boolean }) {
-  const { checked } = useStore()
+  const { checked, logs } = useStore()
+  const sheet = useRef<HTMLDetailsElement>(null)
   const done = !!checked[blockKey(course.slug, week, day, block.key)]
+  const isLog = block.kind === 'log'
+  // The Log block is finished by saving the log: ticking it before there is one opens the form instead.
+  const needsLog = isLog && !done && !logs[`${course.slug}:${week}:${day}`]
+  const toggle = () => {
+    if (!needsLog) return setBlockDone(course.slug, week, day, block.key, !done)
+    const el = sheet.current
+    if (!el) return
+    el.open = true
+    el.querySelector('textarea')?.focus()
+  }
   return (
-    <details className={`ruled block-sheet ${done ? 'done' : ''} ${current ? 'here' : ''}`} open={!done}>
+    <details ref={sheet} className={`ruled block-sheet ${done ? 'done' : ''} ${current ? 'here' : ''}`} open={!done}>
       <summary className="ruled-row">
         <span className="margin" onClick={(e) => e.preventDefault()}>
-          <MarginTick done={done} current={current} label={block.title} onToggle={() => setBlockDone(course.slug, week, day, block.key, !done)} />
+          <MarginTick done={done} current={current} label={block.title} onToggle={toggle} />
         </span>
-        <span className="row-text"><span className="row-title">{block.title}</span></span>
+        <span className="row-text"><span className="row-title">{isLog ? 'Log: three questions' : block.title}</span></span>
         {block.minutes > 0 && <span className="aside">{block.minutes} min</span>}
         <Icon name="down" size={18} className="chev" />
       </summary>
       <div className="block-body prose">
         <Markdown text={block.body} />
-        {!done && <button type="button" className="btn primary" onClick={() => setBlockDone(course.slug, week, day, block.key, true)}>Mark {block.title.toLowerCase()} done</button>}
+        {isLog
+          ? <LogForm slug={course.slug} week={week} day={day} blockKey={block.key} />
+          : !done && <button type="button" className="btn primary" onClick={() => setBlockDone(course.slug, week, day, block.key, true)}>Mark {block.title.toLowerCase()} done</button>}
       </div>
     </details>
   )

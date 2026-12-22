@@ -368,7 +368,8 @@ async function waitSaved(page, timeout = 15_000) {
     const state = JSON.parse(localStorage.getItem('snp-test-state-v1') ?? '{}')
     const meta = JSON.parse(localStorage.getItem('snp-sync-v1') ?? 'null')
     const keys = (o) => JSON.stringify(Object.keys(o ?? {}).sort())
-    return !!meta && keys(meta.base.checked) === keys(state.checked) && keys(meta.base.gates) === keys(state.gates)
+    const logsOf = (s) => JSON.stringify(Object.entries(s.logs ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => [k, n.learned, n.confused, n.review, n.resolvedAt != null]))
+    return !!meta && keys(meta.base.checked) === keys(state.checked) && keys(meta.base.gates) === keys(state.gates) && logsOf(meta.base) === logsOf(state)
   }), timeout)
 }
 async function signIn(page, email) {
@@ -392,6 +393,14 @@ async function tickDay(page, week, day) {
     const open = page.locator('button.tick[aria-pressed="false"]')
     if (!(await open.count())) break
     await open.first().click()
+    // The log's tick opens its three questions instead of ticking: answer them.
+    const save = page.getByRole('button', { name: 'Save log' })
+    if (await save.isVisible().catch(() => false)) {
+      await page.getByLabel('What did you learn today?').fill(`Week ${week} Day ${day}: what I learned`)
+      await page.getByLabel('What will you review tomorrow?').fill('the hard bits')
+      await save.click()
+      await page.locator('button.tick[aria-pressed="false"]').count() // let React settle
+    }
   }
 }
 const ticked = (state, prefix) => Object.keys(state.checked ?? {}).filter((k) => k.startsWith(prefix)).sort()
@@ -458,6 +467,35 @@ await check('a whole day ticked on the laptop arrives on the phone when it comes
   // Simulate switching back to the tab (the app downloads on visibilitychange; throttle is 30 s).
   await phone.page.getByRole('button', { name: 'Download from my account now' }).click()
   await phone.page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('snp-test-state-v1')).checked).filter((k) => k.startsWith('fullstack-ml:1:2:')).length > 1, null, { timeout: 10_000 })
+})
+
+// 3b. The daily log: written on one device, read and cleared on the other.
+await check('a log written on the laptop reaches the server and the phone, and its confusion shows on Today', async () => {
+  await laptop.page.goto(`${APP}#/c/fullstack-ml/w/1/d/2`)
+  await laptop.page.getByText('Log: three questions').click() // a saved log's sheet is folded, like every done block
+  await laptop.page.getByLabel('What confused you?').fill('why git needs both add and commit')
+  await laptop.page.getByRole('button', { name: 'Update log' }).click()
+  await laptop.page.getByRole('status').getByText('Saved.').first().waitFor()
+  await eventually('the log to reach the server', async () => (await sql("select 1 from logs where user_id = $1 and week = 1 and day = 2 and confused = 'why git needs both add and commit' and confusion_resolved_at is null", [victorId])).length === 1)
+  const [row] = await sql('select learned, review_tomorrow from logs where user_id = $1 and week = 1 and day = 2', [victorId])
+  expect(row.learned === 'Week 1 Day 2: what I learned' && row.review_tomorrow === 'the hard bits', JSON.stringify(row))
+  await phone.page.goto(`${APP}#/account`)
+  await phone.page.getByRole('button', { name: 'Download from my account now' }).click()
+  await phone.page.waitForFunction(() => JSON.parse(localStorage.getItem('snp-test-state-v1')).logs?.['fullstack-ml:1:2']?.confused === 'why git needs both add and commit', null, { timeout: 10_000 })
+  await phone.page.goto(APP)
+  await phone.page.locator('.confusions').getByText('why git needs both add and commit').waitFor({ timeout: 10_000 })
+})
+await check("marking it clear on the phone reaches the server and takes it off the laptop's Today", async () => {
+  await phone.page.locator('.confusions li', { hasText: 'why git needs both add and commit' }).getByRole('button', { name: "It's clear now" }).click()
+  await eventually('the clear to reach the server', async () => (await sql('select 1 from logs where user_id = $1 and week = 1 and day = 2 and confusion_resolved_at is not null', [victorId])).length === 1)
+  await laptop.page.goto(`${APP}#/account`)
+  await laptop.page.getByRole('button', { name: 'Download from my account now' }).click()
+  await laptop.page.waitForFunction(() => JSON.parse(localStorage.getItem('snp-test-state-v1')).logs?.['fullstack-ml:1:2']?.resolvedAt != null, null, { timeout: 10_000 })
+  await laptop.page.goto(APP)
+  await laptop.page.locator('main h1').first().waitFor()
+  expect(!(await laptop.page.locator('.confusions').getByText('why git needs both add and commit').count()), 'the cleared confusion is still on Today')
+  // Days finished by the log: Day 2's day_progress row exists (every block + the log).
+  expect((await sql('select 1 from day_progress where user_id = $1 and week = 1 and day = 2', [victorId])).length === 1, 'Day 2 not finished on the server')
 })
 
 // 4. Offline.

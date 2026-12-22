@@ -19,7 +19,8 @@
 - [ ] Sign-in/Account screen design (claude.ai): built from the tokens for now (`AccountPage.tsx`, noted in `docs/design/README.md`)
 - [ ] Week unlocks aren't enforced in the test-build UI (any week can be ticked); decide before real learners join (the domain rule exists: `weekStatus`)
 - [ ] The nudge function only knows Fullstack: register French and Excel in `scripts/sync-functions.ts` (needs their `course.ts`) so their learners get nudges
-- [ ] Daily log UI (the 3 prompts) + "Still confusing you": `api.ts` has `saveLog`/`listLogs`; the domain's "day complete" also wants the log
+- [x] Daily log UI (the 3 prompts) + "Still confusing you" on Today, synced to the account (22 Dec 2026; proven in check:accounts)
+- [ ] Sunday weekly-review log (day 7) has no screen yet; the store, sync and Today list already take day 7
 
 ## Nudge (life trackers + class nudges; plan: `docs/nudge-plan.md`, from `~/Desktop/my_everything_app`)
 - [x] Core (27 Oct 2026): trackers (9 presets + your own, 5 kinds, daily/weekly goals, streaks), insights engine with the spec's guardrails (outlier-proof trends), class nudges from the school's rules, local store; migration `20261027090000_nudge.sql` (private unless the learner shares with admins), attacked in check:db
@@ -89,7 +90,6 @@
 - [ ] Watch: `xl-w11-rules` timed out on a grid-cell click in 2 of 12 WebKit e2e runs on 9 Oct (all just after a deploy; 0 of the next 6, and it passes in full runs on every host). If it shows up again, print the full Playwright error (it names what blocks the click)
 - [x] "Need a nudge?" sheet: 10-minute version (`#/c/<slug>/w/<n>/d/<n>/short`) and the note work
 - [ ] Implement the "Remind me in an hour" one-off email (accounts and Resend are live; the feature is not implemented)
-- [ ] Daily log form + "Still confusing you" on Today (designed; needs saved logs)
 - [x] Real accounts and saved progress (live 16 Oct 2026)
 - [ ] Move quiz answers server-side so learners can't read them in the page code
 - [x] 🧪 Tester tools hidden from signed-in students (16 Oct 2026); still shown to admins and to visitors without an account. Remove entirely before a public launch

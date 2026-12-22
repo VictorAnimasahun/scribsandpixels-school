@@ -1,9 +1,9 @@
-import type { LogEntry, Profile } from '../domain/learner.ts'
+import type { Profile } from '../domain/learner.ts'
 import { requireSupabase } from './supabase.ts'
 
 /*
- * Learner data that isn't part of the synced progress: the daily log, wins, job applications
- * and settings. Progress itself (ticks, study days, checkpoints, week quizzes, start dates) is
+ * Learner data that isn't part of the synced progress: wins, job applications and settings.
+ * Progress itself (ticks, study days, checkpoints, week quizzes, start dates, daily logs) is
  * mirrored by src/viewer/sync.ts. Sign-in lives there too.
  *
  * Row level security scopes every query to the signed-in user. Reads still filter by user_id:
@@ -19,46 +19,6 @@ async function userId(): Promise<string> {
   const { data } = await requireSupabase().auth.getUser()
   if (!data.user) throw new Error('Not signed in')
   return data.user.id
-}
-
-// Daily log -------------------------------------------------------------------
-
-type LogRow = {
-  id: string; week: number; day: number; learned: string; confused: string; review_tomorrow: string
-  answers: Record<string, string>; confusion_resolved_at: string | null; updated_at: string
-}
-
-const toLog = (r: LogRow): LogEntry => ({
-  id: r.id, week: r.week, day: r.day, learned: r.learned, confused: r.confused, reviewTomorrow: r.review_tomorrow,
-  answers: r.answers, confusionResolvedAt: r.confusion_resolved_at, updatedAt: r.updated_at,
-})
-
-export async function listLogs(courseSlug: string): Promise<LogEntry[]> {
-  return (check(await requireSupabase().from('logs').select('*').eq('user_id', await userId()).eq('course_slug', courseSlug)) as LogRow[]).map(toLog)
-}
-
-export type LogInput = { learned: string; confused: string; reviewTomorrow: string; answers?: Record<string, string> }
-
-/** Saves (or updates) the log for a day. Day 7 is the Sunday weekly review. */
-export async function saveLog(courseSlug: string, week: number, day: number, input: LogInput): Promise<LogEntry> {
-  const row = check(
-    await requireSupabase()
-      .from('logs')
-      .upsert(
-        {
-          user_id: await userId(), course_slug: courseSlug, week, day,
-          learned: input.learned, confused: input.confused, review_tomorrow: input.reviewTomorrow, answers: input.answers ?? {},
-        },
-        { onConflict: 'user_id,course_slug,week,day' },
-      )
-      .select()
-      .single(),
-  ) as LogRow
-  return toLog(row)
-}
-
-export async function setConfusionResolved(logId: string, resolved: boolean) {
-  check(await requireSupabase().from('logs').update({ confusion_resolved_at: resolved ? new Date().toISOString() : null }).eq('id', logId))
 }
 
 // Running notes ---------------------------------------------------------------

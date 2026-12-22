@@ -13,6 +13,19 @@ export type GateRecord = {
   seen: string[]
 }
 
+/** A day's log, in the learner's own words. */
+export type LogNote = {
+  learned: string
+  confused: string
+  review: string
+  /** When the learner said the confusion is clear now (ms); null while it still confuses them. */
+  resolvedAt: number | null
+  updatedAt: number
+}
+
+/** The most a log answer keeps: a few paragraphs, not a novel (and a hand edit can't fill storage). */
+export const LOG_MAX = 2000
+
 export type State = {
   learnerId: string
   checked: Record<string, true>
@@ -27,6 +40,8 @@ export type State = {
   studied: Record<string, true>
   /** The course Today shows; the last one opened. */
   activeCourse: string | null
+  /** 'slug:week:day' → that day's log (day 7 = the Sunday review). */
+  logs: Record<string, LogNote>
 }
 
 const KEY = 'snp-test-state-v1'
@@ -36,6 +51,17 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isGate = (g: unknown): g is GateRecord =>
   isObject(g) && typeof g.triggeredAt === 'number' && Array.isArray(g.seen) &&
   Array.isArray(g.attempts) && g.attempts.every((a) => isObject(a) && typeof a.finishedAt === 'number' && typeof a.passed === 'boolean' && typeof a.score === 'number')
+
+export const LOG_KEY = /^[a-z0-9-]+:([1-9][0-9]?):[1-7]$/
+
+const isLog = (n: unknown): n is LogNote =>
+  isObject(n) && typeof n.learned === 'string' && typeof n.confused === 'string' && typeof n.review === 'string' &&
+  (n.resolvedAt === null || typeof n.resolvedAt === 'number') && typeof n.updatedAt === 'number'
+
+const cleanLog = (n: LogNote): LogNote => ({
+  learned: n.learned.slice(0, LOG_MAX), confused: n.confused.slice(0, LOG_MAX), review: n.review.slice(0, LOG_MAX),
+  resolvedAt: n.resolvedAt, updatedAt: n.updatedAt,
+})
 
 /** Saved state is untrusted (an old version, a half-written save, or a hand edit): keep only the
  *  parts with the right shape, so bad data can never crash or lock the app. */
@@ -52,6 +78,7 @@ export function sanitise(raw: unknown): State {
     weekQuizzes: pick(v.weekQuizzes, isGate),
     studied: Object.fromEntries(Object.entries(pick(v.studied, (x): x is true => x === true)).filter(([d]) => /^\d{4}-\d{2}-\d{2}$/.test(d))),
     activeCourse: typeof v.activeCourse === 'string' && v.activeCourse ? v.activeCourse : null,
+    logs: Object.fromEntries(Object.entries(pick(v.logs, isLog)).filter(([k]) => LOG_KEY.test(k)).map(([k, n]) => [k, cleanLog(n)])),
   }
 }
 
@@ -105,7 +132,7 @@ export function clearAll() {
 }
 
 export function resetProgress() {
-  update((s) => ({ learnerId: s.learnerId, checked: {}, bestScores: {}, gates: {}, startedOn: {}, weekQuizzes: {}, studied: {}, activeCourse: s.activeCourse }))
+  update((s) => ({ learnerId: s.learnerId, checked: {}, bestScores: {}, gates: {}, startedOn: {}, weekQuizzes: {}, studied: {}, activeCourse: s.activeCourse, logs: {} }))
 }
 
 export function useStore(): State {

@@ -123,17 +123,18 @@ async function fetchAll<T>(table: string, columns: string, orderBy: string[], ui
 
 async function pull(uid: string): Promise<Synced> {
   const db = requireSupabase()
-  const [blocks, studyDays, enrollments, checkpoints, attempts, profile] = await Promise.all([
+  const [blocks, studyDays, enrollments, checkpoints, attempts, logs, profile] = await Promise.all([
     fetchAll<RemoteRows['blocks'][number]>('block_progress', 'course_slug, week, day, block_key', ['course_slug', 'week', 'day', 'block_key'], uid),
     fetchAll<RemoteRows['studyDays'][number]>('study_days', 'studied_on', ['studied_on'], uid),
     fetchAll<RemoteRows['enrollments'][number]>('enrollments', 'course_slug, started_on', ['course_slug'], uid),
     fetchAll<RemoteRows['checkpoints'][number]>('checkpoints', 'kind, key, triggered_at, seen', ['kind', 'key'], uid),
     fetchAll<RemoteRows['attempts'][number]>('checkpoint_attempts', 'kind, key, attempt, finished_at, passed, score', ['kind', 'key', 'attempt'], uid),
+    fetchAll<RemoteRows['logs'][number]>('logs', 'course_slug, week, day, learned, confused, review_tomorrow, confusion_resolved_at, updated_at', ['course_slug', 'week', 'day'], uid),
     db.from('profiles').select('app_state, role').eq('id', uid).maybeSingle(),
   ])
   if (profile.error) throw classify(profile.error)
   setAccountStatus({ role: profile.data?.role === 'admin' ? 'admin' : 'student' })
-  return fromRows({ blocks, studyDays, enrollments, checkpoints, attempts, appState: profile.data?.app_state ?? {} })
+  return fromRows({ blocks, studyDays, enrollments, checkpoints, attempts, logs, appState: profile.data?.app_state ?? {} })
 }
 
 // ─── Upload ─────────────────────────────────────────────────────────────────
@@ -175,6 +176,7 @@ async function pushOps(ops: Ops, uid: string) {
   if (ops.enrollRemove.length) await run(db.from('enrollments').delete().eq('user_id', uid).in('course_slug', ops.enrollRemove))
 
   if (ops.appState) await run(db.from('profiles').update({ app_state: ops.appState }).eq('id', uid))
+  for (const rows of chunks(mine(ops.logsUpsert))) await run(db.from('logs').upsert(rows, { onConflict: 'user_id,course_slug,week,day' }))
 }
 
 // ─── Nudge rows ─────────────────────────────────────────────────────────────
